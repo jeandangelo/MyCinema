@@ -1,0 +1,8 @@
+@"
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+mycinema-project-*.json
+"@ | Out-File -Encoding utf8 .gitignore

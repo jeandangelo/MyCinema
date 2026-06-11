@@ -1,0 +1,34 @@
+﻿using SQLite;
+using System;
+
+namespace MyCinema.Models
+{
+    public class LocalMovie
+    {
+        [PrimaryKey, AutoIncrement]
+        public int Id { get; set; }
+
+        [Indexed]
+        public int TmdbId { get; set; } // ID de la peli en internet
+
+        public string Title { get; set; }
+        public string ImageUrl { get; set; }
+        public string Genre { get; set; }
+        public string Year { get; set; }
+        public string Rating { get; set; }
+        public string Overview { get; set; }
+
+        // ESTADOS
+        public bool IsWatchlist { get; set; }
+        public bool IsWatched { get; set; }
+
+        // ARCHIVO Y PROGRESO
+        public bool IsDownloaded { get; set; }
+        public string FilePath { get; set; }
+
+        // ⭐️ AQUÍ GUARDAMOS EL MINUTO
+        public double ProgressSeconds { get; set; }
+
+        public DateTime AddedAt { get; set; }
+    }
+}

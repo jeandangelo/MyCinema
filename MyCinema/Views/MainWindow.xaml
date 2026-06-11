@@ -1,0 +1,88 @@
+﻿<Window x:Class="MyCinema.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:views="clr-namespace:MyCinema.Views"
+        xmlns:viewmodels="clr-namespace:MyCinema.ViewModels"
+        mc:Ignorable="d"
+        Title="MyCinema" Height="900" Width="1400"
+        WindowStartupLocation="CenterScreen"
+        Background="#101010">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- MAPEO DE VISTAS: Esto soluciona el texto negro -->
+        <DataTemplate DataType="{x:Type viewmodels:HomeViewModel}">
+            <views:HomeView />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewmodels:LoginViewModel}">
+            <views:LoginView />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewmodels:MovieDetailViewModel}">
+            <views:MovieDetailView />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewmodels:PlayerViewModel}">
+            <views:PlayerView />
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- HEADER GLOBAL -->
+        <Grid x:Name="GlobalHeader" 
+              Grid.Row="0" 
+              Height="80" 
+              Margin="30,0" 
+              Visibility="{Binding IsHeaderVisible, Converter={StaticResource BoolToVis}}">
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Reemplaza el StackPanel del logo por este Button en la Columna 0 -->
+            <!-- REEMPLAZA el bloque del logo en la Columna 0 con esto -->
+            <Button Grid.Column="0" 
+                Command="{Binding NavigateHomeCommand}" 
+                Background="Transparent" 
+                BorderThickness="0" 
+                Padding="0"
+                Cursor="Hand"
+                VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="MYCINEMA" Foreground="White" FontSize="26" FontWeight="Black"/>
+                    <Ellipse Width="8" Height="8" Fill="#E50914" Margin="5,0,0,5" VerticalAlignment="Bottom"/>
+                </StackPanel>
+            </Button>
+
+            <Border Grid.Column="1" Background="#262626" CornerRadius="4" Height="40" MaxWidth="500" Margin="40,0">
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
+                    Foreground="White" BorderThickness="0" Background="Transparent" 
+                    VerticalContentAlignment="Center" Padding="10,0"
+                    materialDesign:HintAssist.Hint="Buscar películas..."
+                    materialDesign:HintAssist.Foreground="#666"/>
+            </Border>
+
+            <Button Grid.Column="2" 
+                    Command="{Binding NavigateLoginCommand}" 
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="Transparent" BorderBrush="Transparent">
+                <materialDesign:PackIcon Kind="Account" Foreground="White" Width="30" Height="30"/>
+            </Button>
+        </Grid>
+
+        <!-- CONTENIDO DINÁMICO -->
+        <ContentControl Grid.Row="1" Content="{Binding Navigation.CurrentView}" />
+    </Grid>
+</Window>
