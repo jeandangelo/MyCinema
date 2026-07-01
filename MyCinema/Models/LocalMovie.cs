@@ -21,6 +21,7 @@ namespace MyCinema.Models
         // ESTADOS
         public bool IsWatchlist { get; set; }
         public bool IsWatched { get; set; }
+        public bool IsFavorite { get; set; }
 
         // ARCHIVO Y PROGRESO
         public bool IsDownloaded { get; set; }
@@ -30,5 +31,9 @@ namespace MyCinema.Models
         public double ProgressSeconds { get; set; }
 
         public DateTime AddedAt { get; set; }
+
+        // --- MODO LETTERBOXD ---
+        public double? UserRating { get; set; }   // 0.5 - 5.0
+        public string ReviewText { get; set; }
     }
 }

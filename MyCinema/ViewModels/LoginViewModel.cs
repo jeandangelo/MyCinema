@@ -5,20 +5,18 @@ namespace MyCinema.ViewModels
     public class LoginViewModel : ViewModelBase
     {
         private readonly INavigationService _navigation;
+        private readonly MainViewModel _mainViewModel;
+
         public RelayCommand LoginCommand { get; }
 
-        public LoginViewModel(INavigationService navigation)
+        public LoginViewModel(INavigationService navigation, MainViewModel mainViewModel)
         {
             _navigation = navigation;
+            _mainViewModel = mainViewModel;
 
-            // Al loguear, le pedimos al MainViewModel que cambie a Home a través de su comando
-            // O usamos el servicio de navegación directamente
-            LoginCommand = new RelayCommand(o => {
-                // Buscamos el MainViewModel para activar el header
-                if (System.Windows.Application.Current.MainWindow.DataContext is MainViewModel mainVM)
-                {
-                    mainVM.IsHeaderVisible = true;
-                }
+            LoginCommand = new RelayCommand(o =>
+            {
+                _mainViewModel.IsHeaderVisible = true;
                 _navigation.NavigateTo<HomeViewModel>();
             });
         }

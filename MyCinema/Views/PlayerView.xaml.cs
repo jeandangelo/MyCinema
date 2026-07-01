@@ -1,9 +1,10 @@
-﻿using System;
+﻿using LibVLCSharp.Shared;
+using MyCinema.ViewModels;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using LibVLCSharp.Shared;
 
 namespace MyCinema.Views
 {
@@ -14,8 +15,13 @@ namespace MyCinema.Views
         private DispatcherTimer _activityTimer;
         private DispatcherTimer _uiSyncTimer;
         private bool _isDraggingSlider = false;
+        private long _totalLengthMs = 0;
+        private long _pendingSeekMs = 0;
+        private bool _seekApplied = false;
+        private bool _isCerrando = false;
 
-        // VARIABLES PARA PANTALLA COMPLETA REAL
+        private Window _parentWindow;
+
         private WindowState _previousWindowState;
         private WindowStyle _previousWindowStyle;
         private ResizeMode _previousResizeMode;
@@ -23,11 +29,24 @@ namespace MyCinema.Views
         public PlayerView()
         {
             InitializeComponent();
-            LibVLCSharp.Shared.Core.Initialize();
 
-            _libVLC = new LibVLC("--avcodec-hw=any");
-            _mediaPlayer = new MediaPlayer(_libVLC);
-            VlcVideoView.MediaPlayer = _mediaPlayer;
+            try
+            {
+                LibVLCSharp.Shared.Core.Initialize();
+
+                _libVLC = new LibVLC(
+                    "--avcodec-hw=none",
+                    "--no-video-title-show",
+                    "--verbose=0"
+                );
+
+                _mediaPlayer = new MediaPlayer(_libVLC);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al inicializar VLC: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
 
             _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _activityTimer.Tick += (s, e) => OcultarControles();
@@ -35,64 +54,165 @@ namespace MyCinema.Views
             _uiSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _uiSyncTimer.Tick += UiSyncTimer_Tick;
 
+            _mediaPlayer.EncounteredError += MediaPlayer_EncounteredError;
+            _mediaPlayer.LengthChanged += MediaPlayer_LengthChanged;
+            _mediaPlayer.Buffering += MediaPlayer_Buffering;
+
             this.Loaded += PlayerView_Loaded;
             this.Unloaded += PlayerView_Unloaded;
-
-            _mediaPlayer.EncounteredError += MediaPlayer_EncounteredError;
         }
 
         private void PlayerView_Loaded(object sender, RoutedEventArgs e)
         {
-            if (this.DataContext is MyCinema.ViewModels.PlayerViewModel vm)
+            if (_mediaPlayer == null) return;
+
+            _parentWindow = Window.GetWindow(this);
+            if (_parentWindow != null)
+            {
+                _parentWindow.LocationChanged += ParentWindow_LocationOrSizeChanged;
+                _parentWindow.SizeChanged += ParentWindow_LocationOrSizeChanged;
+                _parentWindow.StateChanged += ParentWindow_LocationOrSizeChanged;
+                _parentWindow.Activated += ParentWindow_Activated;
+                _parentWindow.Deactivated += ParentWindow_Deactivated;
+            }
+
+            RootGrid.SizeChanged += (s, args) => RepositionPopup();
+
+            _activityTimer.Start();
+            _uiSyncTimer.Start();
+
+            this.Focus();
+            Keyboard.Focus(this);
+
+            if (DataContext is MyCinema.ViewModels.PlayerViewModel vm)
             {
                 if (string.IsNullOrWhiteSpace(vm.MovieUrl)) return;
 
-                try
+                if (vm.StartAtSeconds > 5)
+                    _pendingSeekMs = (long)(vm.StartAtSeconds * 1000);
+
+                // Usamos BeginInvoke con DispatcherPriority.Loaded para asegurar
+                // que el HwndHost de VlcVideoView tenga su handle nativo listo
+                // antes de asignar el MediaPlayer y llamar a Play().
+                Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    var options = new[]
-                    {
-                        ":network-caching=5000",
-                        ":file-caching=5000",
-                        ":no-video-title-show"
-                    };
-
-                    Media media;
-                    string path = vm.MovieUrl.Trim();
-
-                    // Usamos FromLocation para que VLC se trague el link gigante de Drive sin problemas
-                    if (path.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-                    {
-                        media = new Media(_libVLC, path, FromType.FromLocation, options);
-                    }
-                    else
-                    {
-                        media = new Media(_libVLC, path, FromType.FromPath, options);
-                    }
-
-                    _mediaPlayer.Media = media;
-                    _mediaPlayer.Play();
-                }
-                catch (Exception ex)
-                {
-                    System.Windows.MessageBox.Show($"Error al cargar el video: {ex.Message}");
-                }
+                    IniciarReproduccion(vm.MovieUrl);
+                }), DispatcherPriority.Loaded);
             }
         }
 
-        // Si Google Drive bloquea a VLC, este mensaje saltará en pantalla
+        private void IniciarReproduccion(string movieUrl)
+        {
+            try
+            {
+                // Asignamos el MediaPlayer al VideoView aquí, cuando el HWND
+                // nativo ya está garantizado por el DispatcherPriority.Loaded.
+                VlcVideoView.MediaPlayer = _mediaPlayer;
+
+                var options = new[]
+                {
+                    ":file-caching=500",
+                    ":no-video-title-show"
+                };
+
+                string path = movieUrl.Trim();
+
+                Media media = path.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                    ? new Media(_libVLC, path, FromType.FromLocation, options)
+                    : new Media(_libVLC, path, FromType.FromPath, options);
+
+                _mediaPlayer.Media = media;
+                media.Dispose();
+
+                _mediaPlayer.Play();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar el video: {ex.Message}");
+            }
+        }
+
+        // ── Alt+Tab fix ───────────────────────────────────────────────────────
+
+        private void ParentWindow_Activated(object sender, EventArgs e)
+        {
+            ControlsPopup.IsOpen = true;
+            this.Focus();
+            Keyboard.Focus(this);
+        }
+
+        private void ParentWindow_Deactivated(object sender, EventArgs e)
+        {
+            ControlsPopup.IsOpen = false;
+        }
+
+        // ── Popup reposicionamiento ───────────────────────────────────────────
+
+        private void RepositionPopup()
+        {
+            if (ControlsPopup == null) return;
+            double offset = ControlsPopup.HorizontalOffset;
+            ControlsPopup.HorizontalOffset = offset + 1;
+            ControlsPopup.HorizontalOffset = offset;
+        }
+
+        private void ParentWindow_LocationOrSizeChanged(object sender, EventArgs e)
+            => RepositionPopup();
+
+        // ── VLC eventos ──────────────────────────────────────────────────────
+
+        private void MediaPlayer_LengthChanged(object sender, MediaPlayerLengthChangedEventArgs e)
+        {
+            if (e.Length <= 0 || e.Length <= _totalLengthMs) return;
+            _totalLengthMs = e.Length;
+
+            Dispatcher.Invoke(() =>
+            {
+                LblTotalTime.Text = TimeSpan.FromMilliseconds(_totalLengthMs).ToString(@"hh\:mm\:ss");
+
+                if (!_seekApplied && _pendingSeekMs > 0 && _pendingSeekMs < _totalLengthMs)
+                {
+                    _seekApplied = true;
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        _mediaPlayer.Time = _pendingSeekMs;
+                    }), DispatcherPriority.Background);
+                }
+            });
+        }
+
+        private void MediaPlayer_Buffering(object sender, MediaPlayerBufferingEventArgs e)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                LoadingOverlay.Visibility = e.Cache < 100 ? Visibility.Visible : Visibility.Collapsed;
+            });
+        }
+
         private void MediaPlayer_EncounteredError(object sender, EventArgs e)
         {
             Dispatcher.Invoke(() =>
             {
-                System.Windows.MessageBox.Show("VLC no pudo reproducir el video.\n\nEl enlace de Google Drive fue rechazado o el formato no es compatible.", "Error de Streaming", MessageBoxButton.OK, MessageBoxImage.Error);
-                CerrarReproductor(); // Te devuelve al Home automáticamente
+                MessageBox.Show(
+                    "VLC no pudo reproducir el video.\nVerifica que el archivo no esté dañado y el formato sea compatible (mp4, mkv, avi).",
+                    "Error de Reproducción", MessageBoxButton.OK, MessageBoxImage.Error);
+                CerrarReproductor();
             });
         }
 
         private void PlayerView_Unloaded(object sender, RoutedEventArgs e)
         {
-            _uiSyncTimer.Stop();
-            _activityTimer.Stop();
+            _uiSyncTimer?.Stop();
+            _activityTimer?.Stop();
+
+            if (_parentWindow != null)
+            {
+                _parentWindow.LocationChanged -= ParentWindow_LocationOrSizeChanged;
+                _parentWindow.SizeChanged -= ParentWindow_LocationOrSizeChanged;
+                _parentWindow.StateChanged -= ParentWindow_LocationOrSizeChanged;
+                _parentWindow.Activated -= ParentWindow_Activated;
+                _parentWindow.Deactivated -= ParentWindow_Deactivated;
+            }
 
             _mediaPlayer?.Stop();
             _mediaPlayer?.Dispose();
@@ -101,16 +221,70 @@ namespace MyCinema.Views
 
         private void UiSyncTimer_Tick(object sender, EventArgs e)
         {
-            if (!_isDraggingSlider && _mediaPlayer != null && _mediaPlayer.IsPlaying)
+            if (_mediaPlayer == null) return;
+
+            if (!_isDraggingSlider && _mediaPlayer.IsPlaying)
             {
                 TimeSlider.Value = _mediaPlayer.Position;
-                LblCurrentTime.Text = TimeSpan.FromMilliseconds(_mediaPlayer.Time).ToString(@"mm\:ss");
-                LblTotalTime.Text = TimeSpan.FromMilliseconds(_mediaPlayer.Length).ToString(@"mm\:ss");
+                LblCurrentTime.Text = TimeSpan.FromMilliseconds(_mediaPlayer.Time).ToString(@"hh\:mm\:ss");
+                if (_totalLengthMs > 0)
+                    LblTotalTime.Text = TimeSpan.FromMilliseconds(_totalLengthMs).ToString(@"hh\:mm\:ss");
             }
+        }
+
+        // ── Teclado ──────────────────────────────────────────────────────────
+
+        private void UserControl_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_mediaPlayer == null) return;
+
+            switch (e.Key)
+            {
+                case Key.Space:
+                    BtnPlayPause_Click(this, null);
+                    e.Handled = true;
+                    break;
+                case Key.Right:
+                    _mediaPlayer.Time += 10000;
+                    e.Handled = true;
+                    break;
+                case Key.Left:
+                    _mediaPlayer.Time = Math.Max(0, _mediaPlayer.Time - 10000);
+                    e.Handled = true;
+                    break;
+                case Key.Up:
+                    VolumeSlider.Value = Math.Min(100, VolumeSlider.Value + 5);
+                    e.Handled = true;
+                    break;
+                case Key.Down:
+                    VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5);
+                    e.Handled = true;
+                    break;
+            }
+
+            UserControl_MouseMove(sender, null);
+        }
+
+        // ── Controles UI ─────────────────────────────────────────────────────
+
+        private void UserControl_MouseMove(object sender, MouseEventArgs e)
+        {
+            Mouse.OverrideCursor = null;
+            ControlsOverlay.Visibility = Visibility.Visible;
+            _activityTimer.Stop();
+            _activityTimer.Start();
+        }
+
+        private void OcultarControles()
+        {
+            Mouse.OverrideCursor = Cursors.None;
+            ControlsOverlay.Visibility = Visibility.Collapsed;
         }
 
         private void BtnPlayPause_Click(object sender, RoutedEventArgs e)
         {
+            if (_mediaPlayer == null) return;
+
             if (_mediaPlayer.IsPlaying)
             {
                 _mediaPlayer.Pause();
@@ -128,7 +302,8 @@ namespace MyCinema.Views
             if (_mediaPlayer != null) _mediaPlayer.Volume = (int)VolumeSlider.Value;
         }
 
-        private void TimeSlider_DragStarted(object sender, MouseButtonEventArgs e) => _isDraggingSlider = true;
+        private void TimeSlider_DragStarted(object sender, MouseButtonEventArgs e)
+            => _isDraggingSlider = true;
 
         private void TimeSlider_DragCompleted(object sender, MouseButtonEventArgs e)
         {
@@ -136,69 +311,65 @@ namespace MyCinema.Views
             if (_mediaPlayer != null) _mediaPlayer.Position = (float)TimeSlider.Value;
         }
 
-        private void UserControl_MouseMove(object sender, MouseEventArgs e)
-        {
-            Mouse.OverrideCursor = null;
-            ControlsOverlay.Visibility = Visibility.Visible;
-            _activityTimer.Stop();
-            _activityTimer.Start();
-        }
+        // ── Cerrar ───────────────────────────────────────────────────────────
 
-        private void OcultarControles()
+        private async void CerrarReproductor()
         {
-            Mouse.OverrideCursor = Cursors.None;
-            ControlsOverlay.Visibility = Visibility.Collapsed;
-        }
+            if (_isCerrando) return;
+            _isCerrando = true;
 
-        // Función para cerrar el reproductor y volver al catálogo
-        private void CerrarReproductor()
-        {
-            // Detenemos los timers antes de salir
             _uiSyncTimer?.Stop();
             _activityTimer?.Stop();
+
+            double currentSeconds = (_mediaPlayer != null && _mediaPlayer.Time > 0)
+                ? _mediaPlayer.Time / 1000.0
+                : 0;
+
+            await System.Threading.Tasks.Task.Run(() => _mediaPlayer?.Stop());
 
             var window = Window.GetWindow(this);
             if (window?.DataContext is MyCinema.ViewModels.MainViewModel mainVm)
             {
-                // Limpiamos la búsqueda y volvemos al inicio
-                mainVm.SearchText = string.Empty;
-                mainVm.NavigateHomeCommand.Execute(null);
+                if (mainVm.SelectedMovie != null && currentSeconds > 5)
+                {
+                    var dbService = ((App)Application.Current).GetService<MyCinema.Services.IDatabaseService>();
+                    if (dbService != null)
+                        await dbService.SaveProgressAsync(mainVm.SelectedMovie.Id, currentSeconds);
+                }
+
+                mainVm.IsHeaderVisible = true;
+                mainVm.Navigation.NavigateTo<HomeViewModel>();
             }
         }
 
         private void BtnClose_Click(object sender, RoutedEventArgs e) => CerrarReproductor();
 
-        // NUEVA FUNCIÓN DE PANTALLA COMPLETA (Reemplaza a MouseDoubleClick)
+        // ── Pantalla completa ─────────────────────────────────────────────────
+
         private void UserControl_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            // Solo entra aquí si realmente fue un DOBLE CLIC
-            if (e.ClickCount == 2)
-            {
-                var window = Window.GetWindow(this);
-                if (window != null)
-                {
-                    // Si NO estamos en pantalla completa...
-                    if (window.WindowStyle != WindowStyle.None)
-                    {
-                        // Guardamos como estaba antes
-                        _previousWindowState = window.WindowState;
-                        _previousWindowStyle = window.WindowStyle;
-                        _previousResizeMode = window.ResizeMode;
+            if (e.ClickCount != 2) return;
 
-                        // Aplicamos modo Pantalla Completa Real
-                        window.WindowStyle = WindowStyle.None;
-                        window.ResizeMode = ResizeMode.NoResize; // Oculta la barra de tareas de Windows
-                        window.WindowState = WindowState.Maximized;
-                    }
-                    else
-                    {
-                        // Volvemos a la normalidad
-                        window.WindowStyle = _previousWindowStyle;
-                        window.ResizeMode = _previousResizeMode;
-                        window.WindowState = _previousWindowState;
-                    }
-                }
+            var window = Window.GetWindow(this);
+            if (window == null) return;
+
+            if (window.WindowStyle != WindowStyle.None)
+            {
+                _previousWindowState = window.WindowState;
+                _previousWindowStyle = window.WindowStyle;
+                _previousResizeMode = window.ResizeMode;
+                window.WindowStyle = WindowStyle.None;
+                window.ResizeMode = ResizeMode.NoResize;
+                window.WindowState = WindowState.Maximized;
             }
+            else
+            {
+                window.WindowStyle = _previousWindowStyle;
+                window.ResizeMode = _previousResizeMode;
+                window.WindowState = _previousWindowState;
+            }
+
+            Dispatcher.BeginInvoke(new Action(RepositionPopup), DispatcherPriority.Loaded);
         }
     }
 }

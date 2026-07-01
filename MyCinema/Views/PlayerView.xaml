@@ -3,21 +3,33 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
-             Background="Black">
+             Background="Black"
+             Focusable="True"
+             PreviewKeyDown="UserControl_PreviewKeyDown">
 
     <Grid x:Name="RootGrid">
 
         <vlc:VideoView x:Name="VlcVideoView" />
 
-        <Popup IsOpen="True" 
-               PlacementTarget="{Binding ElementName=RootGrid}" 
-               Placement="Center"
+        <!-- Popup necesario por "airspace": VlcVideoView es un HwndHost nativo y
+             WPF no puede dibujar/recibir clics encima de él directamente.
+             El reposicionamiento al mover/resize la ventana se maneja en
+             PlayerView.xaml.cs (RepositionPopup). -->
+        <Popup x:Name="ControlsPopup"
+               IsOpen="True"
+               PlacementTarget="{Binding ElementName=RootGrid}"
+               Placement="Relative"
+               HorizontalOffset="0"
+               VerticalOffset="0"
                Width="{Binding ActualWidth, ElementName=RootGrid}"
                Height="{Binding ActualHeight, ElementName=RootGrid}"
                AllowsTransparency="True"
+               StaysOpen="True"
                Focusable="False">
 
             <Grid Background="#01000000"
+                  Width="{Binding ActualWidth, ElementName=RootGrid}"
+                  Height="{Binding ActualHeight, ElementName=RootGrid}"
                   MouseMove="UserControl_MouseMove"
                   MouseLeftButtonUp="BtnPlayPause_Click"
                   MouseLeftButtonDown="UserControl_MouseLeftButtonDown">
@@ -72,6 +84,19 @@
                             </Button>
                         </Grid>
                     </StackPanel>
+                </Grid>
+
+                <!-- Overlay de "cargando" mientras VLC hace buffering tras un seek -->
+                <Grid x:Name="LoadingOverlay"
+                      Background="#88000000"
+                      Visibility="Collapsed"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Width="80" Height="80">
+                    <ProgressBar IsIndeterminate="True"
+                                 Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                 Width="50" Height="50"
+                                 Foreground="White"/>
                 </Grid>
             </Grid>
         </Popup>

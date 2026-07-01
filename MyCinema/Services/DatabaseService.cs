@@ -19,30 +19,116 @@ namespace MyCinema.Services
 
             _database = new SQLiteAsyncConnection(databasePath);
             await _database.CreateTableAsync<LocalMovie>();
+            await _database.CreateTableAsync<WatchEntry>();
+            await _database.CreateTableAsync<SceneMarker>();
         }
 
-        // --- NUEVO MÉTODO PARA VINCULACIÓN PROFESIONAL ---
-        public async Task UpdateMovieLinkAsync(int tmdbId, string driveFileId, string videoUrl)
+        // --- VINCULACIÓN DE ARCHIVO LOCAL (rclone) ---
+        // FilePath ahora es SIEMPRE la ruta local del archivo de video.
+        public async Task UpdateMovieLinkAsync(int tmdbId, string localFilePath)
         {
             await Init();
             var movie = await GetMovieByTmdbIdAsync(tmdbId);
             if (movie != null)
             {
-                movie.FilePath = driveFileId; // Usamos FilePath para guardar el ID de Drive
-                // Si tu modelo tiene VideoUrl, asígnalo aquí también
+                movie.FilePath = localFilePath;
                 await _database.UpdateAsync(movie);
             }
             else
             {
-                // Si no existe en la DB local, la creamos con el vínculo
                 await _database.InsertAsync(new LocalMovie
                 {
                     TmdbId = tmdbId,
-                    FilePath = driveFileId,
+                    FilePath = localFilePath,
                     IsWatched = false
                 });
             }
         }
+
+        // --- PROGRESO DE REPRODUCCIÓN ("continuar viendo") ---
+        public async Task SaveProgressAsync(int tmdbId, double seconds)
+        {
+            await Init();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.ProgressSeconds = seconds;
+                await _database.UpdateAsync(movie);
+            }
+        }
+
+        // --- MODO LETTERBOXD ---
+
+        public async Task SetRatingAndReviewAsync(int tmdbId, double? userRating, string reviewText)
+        {
+            await Init();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.UserRating = userRating;
+                movie.ReviewText = reviewText;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie
+                {
+                    TmdbId = tmdbId,
+                    UserRating = userRating,
+                    ReviewText = reviewText
+                });
+            }
+        }
+
+        public async Task MarkAsWatchedAsync(int tmdbId)
+        {
+            await Init();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.IsWatched = true;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie
+                {
+                    TmdbId = tmdbId,
+                    IsWatched = true
+                });
+            }
+
+            await _database.InsertAsync(new WatchEntry
+            {
+                TmdbId = tmdbId,
+                WatchedAt = DateTime.Now
+            });
+        }
+
+        public async Task<List<WatchEntry>> GetWatchHistoryAsync(int tmdbId)
+        {
+            await Init();
+            return await _database.Table<WatchEntry>()
+                            .Where(w => w.TmdbId == tmdbId)
+                            .OrderByDescending(w => w.WatchedAt)
+                            .ToListAsync();
+        }
+
+        public async Task AddSceneMarkerAsync(SceneMarker marker)
+        {
+            await Init();
+            await _database.InsertAsync(marker);
+        }
+
+        public async Task<List<SceneMarker>> GetSceneMarkersAsync(int tmdbId)
+        {
+            await Init();
+            return await _database.Table<SceneMarker>()
+                            .Where(s => s.TmdbId == tmdbId)
+                            .ToListAsync();
+        }
+
+        // --- CONSULTAS GENERALES ---
 
         public async Task<LocalMovie> GetMovieByTmdbIdAsync(int tmdbId)
         {

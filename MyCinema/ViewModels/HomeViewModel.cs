@@ -12,7 +12,7 @@ namespace MyCinema.ViewModels
     {
         private readonly IMovieService _movieService;
         private readonly IDatabaseService _databaseService;
-        private readonly IGoogleDriveService _driveService;
+        private readonly ILocalLibraryService _localLibraryService;
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
 
@@ -33,17 +33,16 @@ namespace MyCinema.ViewModels
         public HomeViewModel(
             IMovieService movieService,
             IDatabaseService databaseService,
-            IGoogleDriveService driveService,
+            ILocalLibraryService localLibraryService,
             INavigationService navigation,
             MainViewModel mainViewModel)
         {
             _movieService = movieService;
             _databaseService = databaseService;
-            _driveService = driveService;
+            _localLibraryService = localLibraryService;
             _navigation = navigation;
             _mainViewModel = mainViewModel;
 
-            // Inicializamos el comando de selección
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
 
             _ = InitializeAsync();
@@ -51,11 +50,10 @@ namespace MyCinema.ViewModels
 
         private async Task InitializeAsync()
         {
-            // Ejecutamos las cargas en paralelo para mayor velocidad
             await Task.WhenAll(
                 LoadPopularMoviesAsync(),
                 LoadLibraryAsync(),
-                LoadDriveMoviesAsync()
+                LoadLocalLibraryAsync()
             );
         }
 
@@ -63,10 +61,7 @@ namespace MyCinema.ViewModels
         {
             if (movie == null) return;
 
-            // 1. Guardamos la selección en el MainViewModel (puente hacia el Detalle)
             _mainViewModel.SelectedMovie = movie;
-
-            // 2. Navegamos a la vista de detalles que ya tienes creada
             _navigation.NavigateTo<MovieDetailViewModel>();
         }
 
@@ -101,7 +96,6 @@ namespace MyCinema.ViewModels
             LibraryMovies.Clear();
             foreach (var l in local)
             {
-                // Intentamos convertir el string a double. Si falla, usamos 0.0.
                 double.TryParse(l.Rating, out double ratingValue);
 
                 LibraryMovies.Add(new Movie
@@ -110,35 +104,37 @@ namespace MyCinema.ViewModels
                     Title = l.Title,
                     PosterPath = l.ImageUrl,
                     Overview = l.Overview,
-                    VoteAverage = ratingValue // <-- Ahora los tipos coinciden
+                    VoteAverage = ratingValue
                 });
             }
         }
 
-        private async Task LoadDriveMoviesAsync()
+        // Escanea la carpeta sincronizada por rclone y agrega los archivos
+        // que no correspondan a ninguna película ya cargada desde TMDB.
+        private async Task LoadLocalLibraryAsync()
         {
             try
             {
-                var driveFiles = await _driveService.GetVideosAsync();
+                var localFiles = await _localLibraryService.ScanFolderAsync();
 
-                foreach (var file in driveFiles)
+                foreach (var file in localFiles)
                 {
-                    // Evitamos duplicados si la película ya vino de TMDB
-                    if (!PopularMovies.Any(m => m.Title.Equals(file.Name, StringComparison.OrdinalIgnoreCase)))
+                    bool yaExiste = PopularMovies.Any(m => m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase))
+                                  || LibraryMovies.Any(m => m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase));
+
+                    if (!yaExiste)
                     {
                         PopularMovies.Add(new Movie
                         {
-                            Title = file.Name,
-                            PosterPath = file.ThumbnailLink, // Usamos la miniatura de Drive
-                            VideoUrl = file.WebContentLink   // Guardamos el link para el reproductor
+                            Title = file.FileName,
+                            VideoUrl = file.FullPath
                         });
                     }
                 }
             }
             catch (Exception ex)
             {
-                // Como PM, te sugiero manejar el error silenciosamente o loguearlo
-                System.Diagnostics.Debug.WriteLine($"Error cargando Drive: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"Error cargando librería local: {ex.Message}");
             }
         }
     }

@@ -11,6 +11,26 @@ namespace MyCinema.Services
         Task<List<LocalMovie>> GetLibraryAsync();
         Task SaveMovieAsync(LocalMovie movie);
         Task<LocalMovie> GetMovieAsync(int id);
-        Task UpdateMovieLinkAsync(int id, string driveFileId, string webContentLink);
+
+        // Vincula un archivo de video local (ruta de rclone) a una película
+        Task UpdateMovieLinkAsync(int tmdbId, string localFilePath);
+
+        // Guarda el progreso de reproducción ("continuar viendo")
+        Task SaveProgressAsync(int tmdbId, double seconds);
+
+        // --- MODO LETTERBOXD ---
+
+        // Guarda/actualiza la calificación y reseña personal
+        Task SetRatingAndReviewAsync(int tmdbId, double? userRating, string reviewText);
+
+        // Marca como vista y registra la fecha en el diario (WatchEntry)
+        Task MarkAsWatchedAsync(int tmdbId);
+
+        // Devuelve el historial de visualizaciones de una película
+        Task<List<WatchEntry>> GetWatchHistoryAsync(int tmdbId);
+
+        // Marcadores de escena (para el automatizador de reels)
+        Task AddSceneMarkerAsync(SceneMarker marker);
+        Task<List<SceneMarker>> GetSceneMarkersAsync(int tmdbId);
     }
 }
