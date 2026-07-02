@@ -21,6 +21,7 @@ namespace MyCinema.Services
             await _database.CreateTableAsync<LocalMovie>();
             await _database.CreateTableAsync<WatchEntry>();
             await _database.CreateTableAsync<SceneMarker>();
+            await _database.CreateTableAsync<UserProfile>();
         }
 
         // --- VINCULACIÓN DE ARCHIVO LOCAL (rclone) ---
@@ -226,6 +227,28 @@ namespace MyCinema.Services
             return await _database.Table<LocalMovie>()
                             .Where(x => x.ProgressSeconds > 5 && !x.IsWatched && x.FilePath != null)
                             .ToListAsync();
+        }
+
+        // --- PERFILES DE USUARIO ---
+        public async Task<List<UserProfile>> GetProfilesAsync()
+        {
+            await Init();
+            return await _database.Table<UserProfile>()
+                            .OrderBy(p => p.Username)
+                            .ToListAsync();
+        }
+
+        public async Task<UserProfile> GetProfileByUsernameAsync(string username)
+        {
+            await Init();
+            return await _database.Table<UserProfile>()
+                            .FirstOrDefaultAsync(p => p.Username == username);
+        }
+
+        public async Task CreateProfileAsync(UserProfile profile)
+        {
+            await Init();
+            await _database.InsertAsync(profile);
         }
     }
 }   

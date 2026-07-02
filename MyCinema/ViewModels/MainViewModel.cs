@@ -25,11 +25,18 @@ namespace MyCinema.ViewModels
             get => _searchText;
             set
             {
-                if (SetProperty(ref _searchText, value))
+                if (!SetProperty(ref _searchText, value)) return;
+
+                // Si el usuario empieza a escribir desde otra pantalla (ej. MovieDetail),
+                // lo llevamos al Home para que la búsqueda tenga dónde mostrarse.
+                if (!string.IsNullOrWhiteSpace(value) && Navigation.CurrentView is not HomeViewModel)
                 {
-                    if (Navigation.CurrentView is HomeViewModel homeVM)
-                        homeVM.PerformSearch(value);
+                    IsHeaderVisible = true;
+                    Navigation.NavigateTo<HomeViewModel>();
                 }
+
+                if (Navigation.CurrentView is HomeViewModel homeVM)
+                    homeVM.PerformSearch(value);
             }
         }
 
@@ -39,6 +46,8 @@ namespace MyCinema.ViewModels
             get => _selectedMovie;
             set => SetProperty(ref _selectedMovie, value);
         }
+
+        private readonly ISessionService _session;
 
         private INavigationService _navigation;
         public INavigationService Navigation
@@ -55,25 +64,33 @@ namespace MyCinema.ViewModels
         }
 
         public RelayCommand NavigateHomeCommand { get; }
-        public RelayCommand NavigateLoginCommand { get; }
+        public RelayCommand SwitchProfileCommand { get; }
         public RelayCommand NavigateLibraryCommand { get; }
 
-        public MainViewModel(INavigationService nav)
+        public MainViewModel(INavigationService nav, ISessionService session)
         {
             Navigation = nav;
+            _session = session;
 
-            NavigateHomeCommand = new RelayCommand(o => {
+            NavigateHomeCommand = new RelayCommand(o =>
+            {
                 IsHeaderVisible = true;
-                SearchText = string.Empty;
-                Navigation.NavigateTo<HomeViewModel>();
-                (Navigation.CurrentView as HomeViewModel)?.RefreshLists();
+                Navigation.NavigateTo<HomeViewModel>();   // 1) navegamos PRIMERO
 
+                if (Navigation.CurrentView is HomeViewModel home)
+                {
+                    home.ClearSearch();   // 2) reseteamos el estado de búsqueda del Home
+                    home.RefreshLists();  // 3) refrescamos listas
+                }
+
+                SearchText = string.Empty; // 4) limpiamos el TextBox del buscador
             });
 
-            NavigateLoginCommand = new RelayCommand(o => {
+            SwitchProfileCommand = new RelayCommand(o => {
+                _session.CurrentProfile = null;   // cerramos sesión
                 IsHeaderVisible = false;
                 SearchText = string.Empty;
-                Navigation.NavigateTo<LoginViewModel>();
+                Navigation.NavigateTo<ProfileSelectionViewModel>();
             });
 
             NavigateLibraryCommand = new RelayCommand(o => {

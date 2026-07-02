@@ -30,8 +30,17 @@
         <DataTemplate DataType="{x:Type viewmodels:PlayerViewModel}">
             <views:PlayerView />
         </DataTemplate>
+
         <DataTemplate DataType="{x:Type viewmodels:LibraryViewModel}">
             <views:LibraryView />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewmodels:ProfileSelectionViewModel}">
+            <views:ProfileSelectionView />
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type viewmodels:CreateProfileViewModel}">
+            <views:CreateProfileView />
         </DataTemplate>
     </Window.Resources>
 
@@ -54,8 +63,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Reemplaza el StackPanel del logo por este Button en la Columna 0 -->
-            <!-- REEMPLAZA el bloque del logo en la Columna 0 con esto -->
+            <!-- LOGO -->
             <Button Grid.Column="0" 
                 Command="{Binding NavigateHomeCommand}" 
                 Background="Transparent" 
@@ -79,13 +87,13 @@
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Command="{Binding NavigateLibraryCommand}"
-            Style="{StaticResource MaterialDesignFloatingActionButton}"
-            Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca">
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca">
                     <materialDesign:PackIcon Kind="History" Foreground="White" Width="28" Height="28"/>
                 </Button>
-                <Button Command="{Binding NavigateLoginCommand}"
-            Style="{StaticResource MaterialDesignFloatingActionButton}"
-            Background="Transparent" BorderBrush="Transparent">
+                <Button Command="{Binding SwitchProfileCommand}"
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="Transparent" BorderBrush="Transparent">
                     <materialDesign:PackIcon Kind="Account" Foreground="White" Width="30" Height="30"/>
                 </Button>
             </StackPanel>

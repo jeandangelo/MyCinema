@@ -50,7 +50,7 @@ namespace MyCinema.ViewModels
             _fileDialogService = fileDialogService;
             _dialogService = dialogService;
 
-            GoBackCommand = new RelayCommand(o => _navigation.NavigateTo<HomeViewModel>());
+            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
 
             PlayMovieCommand = new RelayCommand(async o => await PlayMovieAsync());
 

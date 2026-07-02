@@ -66,6 +66,12 @@ namespace MyCinema.ViewModels
             _ = LoadContinueWatchingAsync();
         }
 
+        public void ClearSearch()
+        {
+            IsSearching = false;
+            SearchResults.Clear();
+        }
+
         private void OnMovieSelected(Movie movie)
         {
             if (movie == null) return;

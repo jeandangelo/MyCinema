@@ -23,11 +23,7 @@ namespace MyCinema.ViewModels
             _navigation = navigation;
             _mainViewModel = mainViewModel;
 
-            GoBackCommand = new RelayCommand(o =>
-            {
-                _mainViewModel.IsHeaderVisible = true;
-                _navigation.NavigateTo<HomeViewModel>();
-            });
+            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));    
 
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
 

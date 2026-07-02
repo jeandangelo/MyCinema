@@ -19,12 +19,15 @@ namespace MyCinema.Views
         private long _pendingSeekMs = 0;
         private bool _seekApplied = false;
         private bool _isCerrando = false;
+        private string _movieUrlPendiente;
 
         private Window _parentWindow;
 
         private WindowState _previousWindowState;
         private WindowStyle _previousWindowStyle;
         private ResizeMode _previousResizeMode;
+
+
 
         public PlayerView()
         {
@@ -91,14 +94,25 @@ namespace MyCinema.Views
                 if (vm.StartAtSeconds > 5)
                     _pendingSeekMs = (long)(vm.StartAtSeconds * 1000);
 
-                // Usamos BeginInvoke con DispatcherPriority.Loaded para asegurar
-                // que el HwndHost de VlcVideoView tenga su handle nativo listo
-                // antes de asignar el MediaPlayer y llamar a Play().
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    IniciarReproduccion(vm.MovieUrl);
-                }), DispatcherPriority.Loaded);
+                _movieUrlPendiente = vm.MovieUrl;
+
+                // NO iniciamos todavía: esperamos a que el VideoView tenga lista
+                // su superficie nativa. Si ya está cargado, arrancamos; si no,
+                // nos suscribimos a su Loaded.
+                if (VlcVideoView.IsLoaded)
+                    IniciarReproduccion(_movieUrlPendiente);
+                else
+                    VlcVideoView.Loaded += VlcVideoView_Loaded;
             }
+        }
+
+        private void VlcVideoView_Loaded(object sender, RoutedEventArgs e)
+        {
+            // Ya no lo necesitamos más de una vez.
+            VlcVideoView.Loaded -= VlcVideoView_Loaded;
+
+            if (!string.IsNullOrWhiteSpace(_movieUrlPendiente))
+                IniciarReproduccion(_movieUrlPendiente);
         }
 
         private void IniciarReproduccion(string movieUrl)
@@ -285,6 +299,13 @@ namespace MyCinema.Views
         {
             if (_mediaPlayer == null) return;
 
+            // Si el clic vino de la barra de progreso / volumen o de un botón,
+            // NO togglear play/pausa: ese control ya maneja el clic por su cuenta.
+            // (e es MouseButtonEventArgs SOLO cuando el clic viene del overlay de pantalla;
+            //  desde el botón de play o desde el teclado, e no lo es, y ahí sí queremos togglear.)
+            if (e is MouseButtonEventArgs && ClickVieneDeControl(e.OriginalSource as DependencyObject))
+                return;
+
             if (_mediaPlayer.IsPlaying)
             {
                 _mediaPlayer.Pause();
@@ -295,6 +316,20 @@ namespace MyCinema.Views
                 _mediaPlayer.Play();
                 IconPlayPause.Kind = MaterialDesignThemes.Wpf.PackIconKind.Pause;
             }
+        }
+
+        // Sube por el árbol visual desde donde se hizo clic. Si encuentra un Slider
+        // o un botón, el clic fue sobre un control interactivo (barra, volumen, etc.),
+        // no sobre el área "vacía" del video.
+        private static bool ClickVieneDeControl(DependencyObject origen)
+        {
+            while (origen != null)
+            {
+                if (origen is Slider || origen is System.Windows.Controls.Primitives.ButtonBase)
+                    return true;
+                origen = System.Windows.Media.VisualTreeHelper.GetParent(origen);
+            }
+            return false;
         }
 
         private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

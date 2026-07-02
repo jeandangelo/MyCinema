@@ -60,47 +60,86 @@
                 <StackPanel Style="{StaticResource HideWhenSearching}">
 
                     <!-- PELÍCULA DESTACADA (HERO SECTION) -->
-                    <Grid Height="550">
-                        <!-- Bajamos la altura un poco para que encaje bajo el header global -->
-                        <Image Source="{Binding FeaturedMovie.ImageUrl}" Stretch="UniformToFill"/>
-                        <Border VerticalAlignment="Bottom" Height="400">
+                    <!-- PELÍCULA DESTACADA (HERO) -->
+                    <Grid Height="600" ClipToBounds="True">
+
+                        <!-- Fondo: usamos el BACKDROP (horizontal, alta resolución) -->
+                        <Image Source="{Binding FeaturedMovie.BackdropUrl}" Stretch="UniformToFill"
+           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                        <!-- Degradado vertical: funde la parte inferior con el fondo de la página -->
+                        <Border>
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#00101010" Offset="0"/>
-                                    <GradientStop Color="#80101010" Offset="0.4"/>
-                                    <GradientStop Color="#FF101010" Offset="1"/>
+                                    <GradientStop Color="#00101010" Offset="0.0"/>
+                                    <GradientStop Color="#33101010" Offset="0.5"/>
+                                    <GradientStop Color="#FF101010" Offset="1.0"/>
                                 </LinearGradientBrush>
                             </Border.Background>
                         </Border>
 
-                        <StackPanel VerticalAlignment="Bottom" Margin="60,0,60,60">
-                            <Border Background="#E50914" HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,15" CornerRadius="2">
-                                <TextBlock Text="PELÍCULA DESTACADA" Foreground="White" FontSize="12" FontWeight="Bold"/>
+                        <!-- Degradado horizontal: oscurece la izquierda para que el texto se lea -->
+                        <Border>
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#E6101010" Offset="0.0"/>
+                                    <GradientStop Color="#00101010" Offset="0.65"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+
+                        <!-- Contenido (todo alineado a la izquierda con el mismo margen) -->
+                        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                Margin="60,0,60,50" MaxWidth="620">
+
+                            <Border Background="#E50914" HorizontalAlignment="Left"
+                Padding="10,4" Margin="0,0,0,16" CornerRadius="3">
+                                <TextBlock Text="PELÍCULA DESTACADA" Foreground="White"
+                       FontSize="11" FontWeight="Bold"/>
                             </Border>
 
-                            <TextBlock Text="{Binding FeaturedMovie.Title}" 
-                                       FontSize="60" FontWeight="Black" Foreground="White" LineHeight="60" TextWrapping="Wrap" MaxWidth="800">
+                            <TextBlock Text="{Binding FeaturedMovie.Title}"
+                   FontSize="46" FontWeight="Bold" Foreground="White"
+                   TextWrapping="Wrap" LineHeight="50" Margin="0,0,0,14">
                                 <TextBlock.Effect>
-                                    <DropShadowEffect BlurRadius="20" ShadowDepth="0" Opacity="0.8"/>
+                                    <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.9" Color="Black"/>
                                 </TextBlock.Effect>
                             </TextBlock>
 
-                            <TextBlock Text="{Binding FeaturedMovie.Overview}" 
-                                       Foreground="#EEE" FontSize="16" FontWeight="Medium" 
-                                       MaxWidth="600" TextWrapping="Wrap" MaxHeight="80" TextTrimming="CharacterEllipsis" 
-                                       Margin="0,20,0,30" LineHeight="24">
+                            <!-- Metadata: año + rating -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <Border BorderBrush="#66FFFFFF" BorderThickness="1" CornerRadius="3"
+                    Padding="6,1" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding FeaturedMovie.Year}" Foreground="White"
+                           FontSize="12" FontWeight="SemiBold"/>
+                                </Border>
+                                <materialDesign:PackIcon Kind="Star" Foreground="#E50914"
+                                     Width="18" Height="18" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding FeaturedMovie.Rating}" Foreground="White"
+                       FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Margin="4,0,0,0"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{Binding FeaturedMovie.Overview}"
+                   Foreground="#D8D8D8" FontSize="15"
+                   TextWrapping="Wrap" MaxHeight="72" TextTrimming="CharacterEllipsis"
+                   LineHeight="22" Margin="0,0,0,24">
                                 <TextBlock.Effect>
-                                    <DropShadowEffect BlurRadius="4" ShadowDepth="2" Opacity="1" Color="Black"/>
+                                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.9" Color="Black"/>
                                 </TextBlock.Effect>
                             </TextBlock>
 
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="REPRODUCIR AHORA" Width="200" Height="50" Margin="0,0,20,0" 
-                                        Background="White" Foreground="Black" FontWeight="Bold" BorderThickness="0" FontSize="14"
-                                        Command="{Binding SelectMovieCommand}" CommandParameter="{Binding FeaturedMovie}"/>
-                                <Button Content="AÑADIR A MI LISTA" Width="180" Height="50" 
-                                        Background="Transparent" Foreground="White" FontWeight="Bold" BorderBrush="White" BorderThickness="2" FontSize="14"
-                                        Command="{Binding AddToMyListCommand}" CommandParameter="{Binding FeaturedMovie}"/>
+                                <Button Content="REPRODUCIR AHORA" Height="46" Padding="26,0"
+                    Background="White" Foreground="Black" FontWeight="Bold"
+                    BorderThickness="0" FontSize="13" Margin="0,0,14,0"
+                    Command="{Binding SelectMovieCommand}"
+                    CommandParameter="{Binding FeaturedMovie}"/>
+                                <Button Content="+ AÑADIR A MI LISTA" Height="46" Padding="26,0"
+                    Background="#33FFFFFF" Foreground="White" FontWeight="Bold"
+                    BorderThickness="0" FontSize="13"
+                    Command="{Binding AddToMyListCommand}"
+                    CommandParameter="{Binding FeaturedMovie}"/>
                             </StackPanel>
                         </StackPanel>
                     </Grid>

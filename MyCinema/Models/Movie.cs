@@ -37,6 +37,15 @@ namespace MyCinema.Models
                 ? "https://via.placeholder.com/500x750?text=No+Image"
                 : $"https://image.tmdb.org/t/p/w500{PosterPath}";
 
+        [JsonPropertyName("backdrop_path")] public string BackdropPath { get; set; }
+
+        // Imagen horizontal en alta resolución para el hero.
+        // Si la peli no tiene backdrop, cae de vuelta al póster.
+        public string BackdropUrl =>
+            !string.IsNullOrEmpty(BackdropPath)
+                ? $"https://image.tmdb.org/t/p/w1280{BackdropPath}"
+                : ImageUrl;
+
         public string Year => !string.IsNullOrEmpty(ReleaseDate) && ReleaseDate.Length >= 4 ? ReleaseDate.Substring(0, 4) : "N/A";
         public string Rating => VoteAverage.ToString("0.0");
 

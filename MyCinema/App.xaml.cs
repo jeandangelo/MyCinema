@@ -22,10 +22,13 @@ namespace MyCinema
             services.AddSingleton<ILocalLibraryService, LocalLibraryService>();
             services.AddSingleton<IFileDialogService, FileDialogService>();
             services.AddSingleton<IDialogService, DialogService>();
+            services.AddSingleton<ISessionService, SessionService>();
 
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<HomeViewModel>();
-            services.AddSingleton<LoginViewModel>();
+            services.AddTransient<LoginViewModel>();
+            services.AddTransient<ProfileSelectionViewModel>();
+            services.AddTransient<CreateProfileViewModel>();
             services.AddTransient<MovieDetailViewModel>();
             services.AddTransient<PlayerViewModel>();
             services.AddTransient<LibraryViewModel>();
@@ -47,7 +50,7 @@ namespace MyCinema
 
             var mainViewModel = _serviceProvider.GetRequiredService<MainViewModel>();
             mainViewModel.IsHeaderVisible = false;
-            mainViewModel.Navigation.NavigateTo<LoginViewModel>();
+            mainViewModel.Navigation.NavigateTo<ProfileSelectionViewModel>();
 
             var mainWindow = new MainWindow { DataContext = mainViewModel };
             mainWindow.Show();

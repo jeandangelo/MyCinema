@@ -42,5 +42,10 @@ namespace MyCinema.Services
 
         // "Continuar viendo": con progreso y sin terminar
         Task<List<LocalMovie>> GetContinueWatchingAsync();
+
+        // --- PERFILES DE USUARIO ---
+        Task<List<UserProfile>> GetProfilesAsync();
+        Task<UserProfile> GetProfileByUsernameAsync(string username);
+        Task CreateProfileAsync(UserProfile profile);
     }
 }
