@@ -17,6 +17,63 @@
             <DataTemplate DataType="{x:Type vm:LoginViewModel}">
                 <v:LoginView />
             </DataTemplate>
+            <!-- Paleta base (moody / sci-fi) -->
+            <Color x:Key="GlowColor">#7A5FFF</Color>
+            <SolidColorBrush x:Key="BgBrush" Color="#0B0B0F"/>
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#16161D"/>
+            <SolidColorBrush x:Key="AccentBrush" Color="#7A5FFF"/>
+            <SolidColorBrush x:Key="TextPrimary" Color="#F2F2F5"/>
+            <SolidColorBrush x:Key="TextSecondary" Color="#9A9AA8"/>
+
+            <!-- Tarjeta de póster con hover (scale + glow) -->
+            <Style x:Key="MovieCard" TargetType="Button">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                <Setter Property="RenderTransform">
+                    <Setter.Value>
+                        <ScaleTransform ScaleX="1" ScaleY="1"/>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="28" ShadowDepth="0" Color="{StaticResource GlowColor}" Opacity="0"/>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Trigger.EnterActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.07" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.07" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" To="0.85" Duration="0:0:0.18"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.EnterActions>
+                        <Trigger.ExitActions>
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetProperty="Effect.Opacity" To="0" Duration="0:0:0.18"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </Trigger.ExitActions>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
 
             <ResourceDictionary.MergedDictionaries>
                 <!-- Configuración de Material Design (Ajustado a Dark) -->

@@ -28,6 +28,8 @@ namespace MyCinema
             services.AddSingleton<LoginViewModel>();
             services.AddTransient<MovieDetailViewModel>();
             services.AddTransient<PlayerViewModel>();
+            services.AddTransient<LibraryViewModel>();
+
 
             services.AddSingleton<Func<Type, ViewModelBase>>(provider =>
                 viewModelType => (ViewModelBase)provider.GetRequiredService(viewModelType));

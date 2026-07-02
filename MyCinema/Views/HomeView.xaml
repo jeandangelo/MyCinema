@@ -44,8 +44,9 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                        CommandParameter="{Binding}" Width="160" Height="240" Margin="10" Padding="0" Background="Transparent" BorderThickness="0">
+                                <Button Style="{StaticResource MovieCard}"
+                                        Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
+                                        CommandParameter="{Binding}" Width="160" Height="240" Margin="10">
                                     <Border CornerRadius="4" ClipToBounds="True">
                                         <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
                                     </Border>
@@ -104,11 +105,48 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- LISTAS DE PELÍCULAS -->
-                    <TextBlock Text="MI LISTA" Foreground="White" FontSize="18" FontWeight="Bold" Margin="60,20,0,15"/>
+                    <!-- CONTINUAR VIENDO (se oculta toda la sección si está vacía) -->
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ContinueWatchingMovies.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+
+                        <TextBlock Text="CONTINUAR VIENDO" Foreground="White" FontSize="18" FontWeight="Bold" Margin="60,20,0,0"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                      PreviewMouseWheel="OnPreviewMouseWheel" Margin="0,0,0,20">
+                            <!-- HorizontalAlignment="Left" va en el ItemsControl, NO en el StackPanel interno -->
+                            <ItemsControl ItemsSource="{Binding ContinueWatchingMovies}" HorizontalAlignment="Left">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="60,0"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource MovieCard}"
+                                                Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Width="160" Height="240" Margin="0,24,20,24">
+                                            <Border CornerRadius="4" ClipToBounds="True">
+                                                <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- MI LISTA (watchlist) -->
+                    <TextBlock Text="MI LISTA" Foreground="White" FontSize="18" FontWeight="Bold" Margin="60,0,0,0"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                  PreviewMouseWheel="OnPreviewMouseWheel" Margin="0,0,0,40">
-                        <ItemsControl ItemsSource="{Binding LibraryMovies}">
+                                  PreviewMouseWheel="OnPreviewMouseWheel" Margin="0,0,0,20">
+                        <ItemsControl ItemsSource="{Binding WatchlistMovies}" HorizontalAlignment="Left">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="60,0"/>
@@ -116,8 +154,9 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                            CommandParameter="{Binding}" Width="160" Height="240" Margin="0,0,20,0" Padding="0" Background="Transparent" BorderThickness="0">
+                                    <Button Style="{StaticResource MovieCard}"
+                                            Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Width="160" Height="240" Margin="0,24,20,24">
                                         <Border CornerRadius="4" ClipToBounds="True">
                                             <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
                                         </Border>
@@ -127,10 +166,11 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <TextBlock Text="TENDENCIAS GLOBALES" Foreground="White" FontSize="18" FontWeight="Bold" Margin="60,0,0,15"/>
+                    <!-- TENDENCIAS GLOBALES -->
+                    <TextBlock Text="TENDENCIAS GLOBALES" Foreground="White" FontSize="18" FontWeight="Bold" Margin="60,0,0,0"/>
                     <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                                  PreviewMouseWheel="OnPreviewMouseWheel" Margin="0,0,0,60">
-                        <ItemsControl ItemsSource="{Binding PopularMovies}">
+                                  PreviewMouseWheel="OnPreviewMouseWheel" Margin="0,0,0,40">
+                        <ItemsControl ItemsSource="{Binding PopularMovies}" HorizontalAlignment="Left">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="60,0"/>
@@ -138,8 +178,9 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
-                                            CommandParameter="{Binding}" Width="160" Height="240" Margin="0,0,20,0" Padding="0" Background="Transparent" BorderThickness="0">
+                                    <Button Style="{StaticResource MovieCard}"
+                                            Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" 
+                                            CommandParameter="{Binding}" Width="160" Height="240" Margin="0,24,20,24">
                                         <Border CornerRadius="4" ClipToBounds="True">
                                             <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
                                         </Border>

@@ -27,9 +27,15 @@ namespace MyCinema.Models
 
         public string Genre { get; set; } = "General";
 
-        public string ImageUrl => string.IsNullOrEmpty(PosterPath)
-            ? "https://via.placeholder.com/500x750?text=No+Image"
-            : $"https://image.tmdb.org/t/p/w500{PosterPath}";
+        // Permite inyectar una URL ya construida (ej. la guardada en la BD)
+        private string _imageUrlOverride;
+        public void SetImageUrl(string url) => _imageUrlOverride = url;
+
+        public string ImageUrl => !string.IsNullOrEmpty(_imageUrlOverride)
+            ? _imageUrlOverride
+            : string.IsNullOrEmpty(PosterPath)
+                ? "https://via.placeholder.com/500x750?text=No+Image"
+                : $"https://image.tmdb.org/t/p/w500{PosterPath}";
 
         public string Year => !string.IsNullOrEmpty(ReleaseDate) && ReleaseDate.Length >= 4 ? ReleaseDate.Substring(0, 4) : "N/A";
         public string Rating => VoteAverage.ToString("0.0");

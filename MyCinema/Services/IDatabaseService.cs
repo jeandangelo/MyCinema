@@ -32,5 +32,15 @@ namespace MyCinema.Services
         // Marcadores de escena (para el automatizador de reels)
         Task AddSceneMarkerAsync(SceneMarker marker);
         Task<List<SceneMarker>> GetSceneMarkersAsync(int tmdbId);
+        // Guarda/actualiza SOLO la metadata visible (título, póster, etc.)
+        // sin pisar flags de usuario ni progreso.
+        Task SaveMovieMetadataAsync(Movie movie);
+
+        // Agrega o quita de "Mi Lista"
+        Task SetWatchlistAsync(Movie movie, bool isInWatchlist);
+        Task<bool> IsInWatchlistAsync(int tmdbId);
+
+        // "Continuar viendo": con progreso y sin terminar
+        Task<List<LocalMovie>> GetContinueWatchingAsync();
     }
 }

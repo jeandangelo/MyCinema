@@ -90,6 +90,25 @@
                         Visibility="{Binding IsFileLinked, Converter={StaticResource BoolToVis}}"
                         Background="Transparent" BorderBrush="#888" Foreground="#888" 
                         Margin="10,0,0,0" Padding="15,5" FontWeight="Bold"/>
+
+                    <Button Command="{Binding AddToWatchlistCommand}"
+        Style="{StaticResource MaterialDesignFloatingActionButton}" BorderThickness="0"
+        Margin="10,0,0,0" ToolTip="Agregar / quitar de Mi Lista">
+                        <materialDesign:PackIcon Width="25" Height="25">
+                            <materialDesign:PackIcon.Style>
+                                <Style TargetType="materialDesign:PackIcon">
+                                    <Setter Property="Kind" Value="BookmarkOutline"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsInWatchlist}" Value="True">
+                                            <Setter Property="Kind" Value="Bookmark"/>
+                                            <Setter Property="Foreground" Value="#7A5FFF"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </materialDesign:PackIcon.Style>
+                        </materialDesign:PackIcon>
+                    </Button>
                 </StackPanel>
 
                 <TextBlock Text="Sinopsis" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>

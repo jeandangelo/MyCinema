@@ -148,7 +148,7 @@ namespace MyCinema.Services
         {
             await Init();
             return await _database.Table<LocalMovie>()
-                            .Where(m => m.IsWatched || m.FilePath != null)
+                            .Where(m => m.IsWatched)
                             .ToListAsync();
         }
 
@@ -162,5 +162,70 @@ namespace MyCinema.Services
         }
 
         public async Task<LocalMovie> GetMovieAsync(int id) => await GetMovieByTmdbIdAsync(id);
+
+        // --- METADATA COMPLETA (arregla los stubs sin título/póster) ---
+        public async Task SaveMovieMetadataAsync(Movie movie)
+        {
+            await Init();
+            var existing = await GetMovieByTmdbIdAsync(movie.Id);
+
+            if (existing == null)
+            {
+                await _database.InsertAsync(new LocalMovie
+                {
+                    TmdbId = movie.Id,
+                    Title = movie.Title,
+                    ImageUrl = movie.ImageUrl,   // URL completa lista para bindear
+                    Overview = movie.Overview,
+                    Year = movie.Year,
+                    Rating = movie.Rating,
+                    AddedAt = DateTime.Now
+                });
+            }
+            else
+            {
+                // NO tocamos FilePath, ProgressSeconds, IsWatchlist, etc.
+                existing.Title = movie.Title;
+                existing.ImageUrl = movie.ImageUrl;
+                existing.Overview = movie.Overview;
+                existing.Year = movie.Year;
+                existing.Rating = movie.Rating;
+                await _database.UpdateAsync(existing);
+            }
+        }
+
+        // --- WATCHLIST ---
+        public async Task SetWatchlistAsync(Movie movie, bool isInWatchlist)
+        {
+            await Init();
+            await SaveMovieMetadataAsync(movie);           // garantiza fila + metadata
+            var row = await GetMovieByTmdbIdAsync(movie.Id);
+            row.IsWatchlist = isInWatchlist;
+            await _database.UpdateAsync(row);
+        }
+
+        public async Task<bool> IsInWatchlistAsync(int tmdbId)
+        {
+            await Init();
+            var row = await GetMovieByTmdbIdAsync(tmdbId);
+            return row?.IsWatchlist ?? false;
+        }
+
+        // --- CONTINUAR VIENDO ---
+        // C#
+        public async Task<List<LocalMovie>> GetContinueWatchingAsync()
+        {
+            await Init();
+
+            var exists = await _database.ExecuteScalarAsync<int>("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='LocalMovie'");
+            if (exists == 0)
+            {
+                await _database.CreateTableAsync<LocalMovie>();
+            }
+
+            return await _database.Table<LocalMovie>()
+                            .Where(x => x.ProgressSeconds > 5 && !x.IsWatched && x.FilePath != null)
+                            .ToListAsync();
+        }
     }
-}
+}   

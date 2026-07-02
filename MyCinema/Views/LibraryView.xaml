@@ -23,11 +23,10 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Command="{Binding DataContext.GoToHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="#333" BorderThickness="0" Width="50" Height="50"
-                    HorizontalAlignment="Left">
-                <materialDesign:PackIcon Kind="ArrowLeft" Width="30" Height="30" Foreground="White"/>
+            <Button Command="{Binding GoBackCommand}"
+                 Style="{StaticResource MaterialDesignFloatingActionButton}"
+                 Background="#333" BorderThickness="0" Width="50" Height="50"
+                 HorizontalAlignment="Left">
             </Button>
 
             <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -46,10 +45,10 @@
 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=Window}}" 
-                                CommandParameter="{Binding}"
-                                Width="160" Height="240" Margin="15" Padding="0"
-                                Background="Transparent" BorderThickness="0">
+                        <Button Style="{StaticResource MovieCard}"
+                            Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Width="160" Height="240" Margin="15">
 
                             <Grid>
                                 <TextBlock Text="{Binding Title}" Foreground="Gray" VerticalAlignment="Center" HorizontalAlignment="Center" 

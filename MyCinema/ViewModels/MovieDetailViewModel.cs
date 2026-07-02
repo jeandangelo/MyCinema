@@ -23,11 +23,19 @@ namespace MyCinema.ViewModels
             set => SetProperty(ref _isFileLinked, value);
         }
 
+        private bool _isInWatchlist;
+        public bool IsInWatchlist { get => _isInWatchlist; set => SetProperty(ref _isInWatchlist, value); }
+
+        
+
+
         // Comandos
         public RelayCommand PlayMovieCommand { get; }
         public RelayCommand GoBackCommand { get; }
         public RelayCommand LinkFileCommand { get; }
         public RelayCommand UnlinkFileCommand { get; }
+        public RelayCommand AddToWatchlistCommand { get; }
+
 
         public MovieDetailViewModel(
             INavigationService navigation,
@@ -56,10 +64,14 @@ namespace MyCinema.ViewModels
             });
 
             _ = LoadSavedLinkAsync();
+
+            AddToWatchlistCommand = new RelayCommand(async o => await ToggleWatchlistAsync());
+            _ = LoadWatchlistStateAsync();
         }
 
         private async Task PlayMovieAsync()
         {
+            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
             if (!IsFileLinked || string.IsNullOrEmpty(SelectedMovie.VideoUrl))
             {
                 _dialogService.ShowMessage("Debes vincular un archivo de video primero.");
@@ -106,6 +118,18 @@ namespace MyCinema.ViewModels
             IsFileLinked = true;
 
             await _databaseService.UpdateMovieLinkAsync(SelectedMovie.Id, localFilePath);
+            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
+        }
+
+        private async Task LoadWatchlistStateAsync()
+        {
+            IsInWatchlist = await _databaseService.IsInWatchlistAsync(SelectedMovie.Id);
+        }
+
+        private async Task ToggleWatchlistAsync()
+        {
+            await _databaseService.SetWatchlistAsync(SelectedMovie, !IsInWatchlist);
+            IsInWatchlist = !IsInWatchlist;
         }
     }
 }

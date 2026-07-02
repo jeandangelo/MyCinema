@@ -30,6 +30,9 @@
         <DataTemplate DataType="{x:Type viewmodels:PlayerViewModel}">
             <views:PlayerView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:LibraryViewModel}">
+            <views:LibraryView />
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -74,12 +77,18 @@
                     materialDesign:HintAssist.Foreground="#666"/>
             </Border>
 
-            <Button Grid.Column="2" 
-                    Command="{Binding NavigateLoginCommand}" 
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent">
-                <materialDesign:PackIcon Kind="Account" Foreground="White" Width="30" Height="30"/>
-            </Button>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Command="{Binding NavigateLibraryCommand}"
+            Style="{StaticResource MaterialDesignFloatingActionButton}"
+            Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca">
+                    <materialDesign:PackIcon Kind="History" Foreground="White" Width="28" Height="28"/>
+                </Button>
+                <Button Command="{Binding NavigateLoginCommand}"
+            Style="{StaticResource MaterialDesignFloatingActionButton}"
+            Background="Transparent" BorderBrush="Transparent">
+                    <materialDesign:PackIcon Kind="Account" Foreground="White" Width="30" Height="30"/>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- CONTENIDO DINÁMICO -->

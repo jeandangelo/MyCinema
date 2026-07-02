@@ -16,9 +16,9 @@ namespace MyCinema.ViewModels
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
 
-        // Colecciones para la UI
         public ObservableCollection<Movie> PopularMovies { get; } = new ObservableCollection<Movie>();
-        public ObservableCollection<Movie> LibraryMovies { get; } = new ObservableCollection<Movie>();
+        public ObservableCollection<Movie> WatchlistMovies { get; } = new ObservableCollection<Movie>();
+        public ObservableCollection<Movie> ContinueWatchingMovies { get; } = new ObservableCollection<Movie>();
         public ObservableCollection<Movie> SearchResults { get; } = new ObservableCollection<Movie>();
 
         private Movie _featuredMovie;
@@ -27,8 +27,8 @@ namespace MyCinema.ViewModels
         private bool _isSearching;
         public bool IsSearching { get => _isSearching; set => SetProperty(ref _isSearching, value); }
 
-        // Comando para seleccionar película
         public RelayCommand SelectMovieCommand { get; }
+        public RelayCommand AddToMyListCommand { get; }
 
         public HomeViewModel(
             IMovieService movieService,
@@ -44,6 +44,7 @@ namespace MyCinema.ViewModels
             _mainViewModel = mainViewModel;
 
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
+            AddToMyListCommand = new RelayCommand(async o => await ToggleWatchlistAsync(o as Movie));
 
             _ = InitializeAsync();
         }
@@ -52,17 +53,32 @@ namespace MyCinema.ViewModels
         {
             await Task.WhenAll(
                 LoadPopularMoviesAsync(),
-                LoadLibraryAsync(),
+                LoadWatchlistAsync(),
+                LoadContinueWatchingAsync(),
                 LoadLocalLibraryAsync()
             );
+        }
+
+        // Se llama al volver al Home para reflejar cambios hechos en MovieDetail.
+        public void RefreshLists()
+        {
+            _ = LoadWatchlistAsync();
+            _ = LoadContinueWatchingAsync();
         }
 
         private void OnMovieSelected(Movie movie)
         {
             if (movie == null) return;
-
             _mainViewModel.SelectedMovie = movie;
             _navigation.NavigateTo<MovieDetailViewModel>();
+        }
+
+        private async Task ToggleWatchlistAsync(Movie movie)
+        {
+            if (movie == null) return;
+            bool isIn = await _databaseService.IsInWatchlistAsync(movie.Id);
+            await _databaseService.SetWatchlistAsync(movie, !isIn);
+            await LoadWatchlistAsync();
         }
 
         public async void PerformSearch(string query)
@@ -76,7 +92,6 @@ namespace MyCinema.ViewModels
 
             IsSearching = true;
             var results = await _movieService.SearchMoviesAsync(query);
-
             SearchResults.Clear();
             foreach (var m in results) SearchResults.Add(m);
         }
@@ -86,49 +101,46 @@ namespace MyCinema.ViewModels
             var pop = await _movieService.GetPopularMoviesAsync();
             PopularMovies.Clear();
             foreach (var m in pop) PopularMovies.Add(m);
-
             if (PopularMovies.Any()) FeaturedMovie = PopularMovies[0];
         }
 
-        private async Task LoadLibraryAsync()
+        private async Task LoadWatchlistAsync()
         {
-            var local = await _databaseService.GetWatchlistAsync();
-            LibraryMovies.Clear();
-            foreach (var l in local)
+            var rows = await _databaseService.GetWatchlistAsync();
+            WatchlistMovies.Clear();
+            foreach (var r in rows)
             {
-                double.TryParse(l.Rating, out double ratingValue);
-
-                LibraryMovies.Add(new Movie
-                {
-                    Id = l.TmdbId,
-                    Title = l.Title,
-                    PosterPath = l.ImageUrl,
-                    Overview = l.Overview,
-                    VoteAverage = ratingValue
-                });
+                // Saltamos filas viejas sin metadata (stubs sin título/póster)
+                if (string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.ImageUrl))
+                    continue;
+                WatchlistMovies.Add(r.ToMovie());
             }
         }
 
-        // Escanea la carpeta sincronizada por rclone y agrega los archivos
-        // que no correspondan a ninguna película ya cargada desde TMDB.
+        private async Task LoadContinueWatchingAsync()
+        {
+            var rows = await _databaseService.GetContinueWatchingAsync();
+            ContinueWatchingMovies.Clear();
+            foreach (var r in rows)
+            {
+                if (string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.ImageUrl))
+                    continue;
+                ContinueWatchingMovies.Add(r.ToMovie());
+            }
+        }
+
         private async Task LoadLocalLibraryAsync()
         {
             try
             {
                 var localFiles = await _localLibraryService.ScanFolderAsync();
-
                 foreach (var file in localFiles)
                 {
-                    bool yaExiste = PopularMovies.Any(m => m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase))
-                                  || LibraryMovies.Any(m => m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase));
-
+                    bool yaExiste = PopularMovies.Any(m => m.Title != null && m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase))
+                                  || WatchlistMovies.Any(m => m.Title != null && m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase));
                     if (!yaExiste)
                     {
-                        PopularMovies.Add(new Movie
-                        {
-                            Title = file.FileName,
-                            VideoUrl = file.FullPath
-                        });
+                        PopularMovies.Add(new Movie { Title = file.FileName, VideoUrl = file.FullPath });
                     }
                 }
             }

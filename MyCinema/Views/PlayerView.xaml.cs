@@ -334,7 +334,18 @@ namespace MyCinema.Views
                 {
                     var dbService = ((App)Application.Current).GetService<MyCinema.Services.IDatabaseService>();
                     if (dbService != null)
-                        await dbService.SaveProgressAsync(mainVm.SelectedMovie.Id, currentSeconds);
+                    {
+                        bool terminada = _totalLengthMs > 0 && currentSeconds * 1000 >= _totalLengthMs * 0.9;
+                        if (terminada)
+                        {
+                            await dbService.MarkAsWatchedAsync(mainVm.SelectedMovie.Id);
+                            await dbService.SaveProgressAsync(mainVm.SelectedMovie.Id, 0); // sale de "Continuar viendo"
+                        }
+                        else
+                        {
+                            await dbService.SaveProgressAsync(mainVm.SelectedMovie.Id, currentSeconds);
+                        }
+                    }
                 }
 
                 mainVm.IsHeaderVisible = true;

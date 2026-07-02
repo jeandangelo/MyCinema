@@ -56,6 +56,7 @@ namespace MyCinema.ViewModels
 
         public RelayCommand NavigateHomeCommand { get; }
         public RelayCommand NavigateLoginCommand { get; }
+        public RelayCommand NavigateLibraryCommand { get; }
 
         public MainViewModel(INavigationService nav)
         {
@@ -65,12 +66,20 @@ namespace MyCinema.ViewModels
                 IsHeaderVisible = true;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<HomeViewModel>();
+                (Navigation.CurrentView as HomeViewModel)?.RefreshLists();
+
             });
 
             NavigateLoginCommand = new RelayCommand(o => {
                 IsHeaderVisible = false;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<LoginViewModel>();
+            });
+
+            NavigateLibraryCommand = new RelayCommand(o => {
+                IsHeaderVisible = true;
+                SearchText = string.Empty;
+                Navigation.NavigateTo<LibraryViewModel>();
             });
 
             // NOTA: navegación inicial en App.xaml.cs -> OnStartup
