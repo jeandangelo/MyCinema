@@ -1,7 +1,9 @@
 ﻿using MyCinema.Core;
 using MyCinema.Models;
 using MyCinema.Services;
+using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace MyCinema.ViewModels
@@ -78,6 +80,17 @@ namespace MyCinema.ViewModels
                 return;
             }
 
+            // La existencia del archivo se verifica AQUÍ (no al cargar el detalle):
+            // en segundo plano, con timeout y despertando la unidad rclone si hace falta.
+            if (!await ArchivoAccesibleAsync(SelectedMovie.VideoUrl))
+            {
+                _dialogService.ShowMessage(
+                    "No se pudo acceder al archivo de video.\n" +
+                    "Verifica que la unidad X: (rclone/Drive) esté montada e inténtalo de nuevo,\n" +
+                    "o revincula el archivo si lo moviste.");
+                return;
+            }
+
             // Cargamos el progreso guardado para esta película
             var savedMovie = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
             double startAt = savedMovie?.ProgressSeconds ?? 0;
@@ -94,9 +107,10 @@ namespace MyCinema.ViewModels
         {
             var savedMovie = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
 
-            if (savedMovie != null
-                && !string.IsNullOrEmpty(savedMovie.FilePath)
-                && File.Exists(savedMovie.FilePath))
+            // Confiamos en la ruta guardada SIN tocar el disco: File.Exists sobre
+            // una unidad rclone fría devuelve falso negativo (o bloquea la UI) y
+            // obligaba a revincular archivos que estaban perfectamente bien.
+            if (savedMovie != null && !string.IsNullOrEmpty(savedMovie.FilePath))
             {
                 SelectedMovie.VideoUrl = savedMovie.FilePath;
                 IsFileLinked = true;
@@ -104,6 +118,33 @@ namespace MyCinema.ViewModels
             else
             {
                 IsFileLinked = false;
+            }
+        }
+
+        // Chequeo de acceso en segundo plano: si la primera consulta falla,
+        // enumera el directorio para despertar el montaje rclone y reintenta.
+        // El timeout evita que un montaje colgado congele la app.
+        private static async Task<bool> ArchivoAccesibleAsync(string path)
+        {
+            try
+            {
+                var chequeo = Task.Run(() =>
+                {
+                    if (File.Exists(path)) return true;
+                    try
+                    {
+                        var dir = Path.GetDirectoryName(path);
+                        if (!string.IsNullOrEmpty(dir))
+                            Directory.EnumerateFiles(dir).FirstOrDefault();
+                    }
+                    catch { /* el directorio tampoco responde; cae al reintento */ }
+                    return File.Exists(path);
+                });
+                return await chequeo.WaitAsync(TimeSpan.FromSeconds(8));
+            }
+            catch (TimeoutException)
+            {
+                return false;
             }
         }
 

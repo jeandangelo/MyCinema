@@ -14,12 +14,21 @@ namespace MyCinema.Views
         private MediaPlayer _mediaPlayer;
         private DispatcherTimer _activityTimer;
         private DispatcherTimer _uiSyncTimer;
+        private DispatcherTimer _seekTimer;
         private bool _isDraggingSlider = false;
         private long _totalLengthMs = 0;
         private long _pendingSeekMs = 0;
         private bool _seekApplied = false;
         private bool _isCerrando = false;
         private string _movieUrlPendiente;
+
+        // Robustez sobre unidad rclone: seeks acumulados + watchdog anti-cuelgue.
+        private long _seekDeltaMs = 0;
+        private long _lastTimeMs = -1;
+        private int _stallTicks = 0;
+        private int _autosaveTicks = 0;
+        private bool _expectedPlaying = false;
+        private bool _recuperando = false;
 
         private Window _parentWindow;
 
@@ -57,9 +66,15 @@ namespace MyCinema.Views
             _uiSyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _uiSyncTimer.Tick += UiSyncTimer_Tick;
 
+            // Debounce de seeks: las flechas acumulan y se aplica UN solo seek
+            // al soltar; sobre rclone cada seek es caro y el spam colgaba VLC.
+            _seekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            _seekTimer.Tick += SeekTimer_Tick;
+
             _mediaPlayer.EncounteredError += MediaPlayer_EncounteredError;
             _mediaPlayer.LengthChanged += MediaPlayer_LengthChanged;
             _mediaPlayer.Buffering += MediaPlayer_Buffering;
+            _mediaPlayer.EndReached += MediaPlayer_EndReached;
 
             this.Loaded += PlayerView_Loaded;
             this.Unloaded += PlayerView_Unloaded;
@@ -125,7 +140,10 @@ namespace MyCinema.Views
 
                 var options = new[]
                 {
-                    ":file-caching=500",
+                    // 5s de buffer: X: es un montaje rclone (Drive); con 500ms
+                    // cada seek vaciaba el buffer y VLC quedaba clavado esperando.
+                    ":file-caching=5000",
+                    ":input-fast-seek",
                     ":no-video-title-show"
                 };
 
@@ -139,11 +157,37 @@ namespace MyCinema.Views
                 media.Dispose();
 
                 _mediaPlayer.Play();
+                _expectedPlaying = true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"Error al cargar el video: {ex.Message}");
             }
+        }
+
+        // ── Watchdog: recuperación automática tras un cuelgue de VLC ─────────
+        // Si deberíamos estar reproduciendo pero el tiempo lleva ~6s congelado
+        // (rclone dejó de servir datos, VLC quedó "pausado" solo), se recarga
+        // el medio y se retoma unos segundos antes del punto del cuelgue.
+
+        private async void RecuperarReproduccion()
+        {
+            if (_isCerrando || _recuperando || string.IsNullOrEmpty(_movieUrlPendiente)) return;
+            _recuperando = true;
+
+            long t = Math.Max(0, _mediaPlayer.Time - 3000);
+            LoadingOverlay.Visibility = Visibility.Visible;
+
+            await System.Threading.Tasks.Task.Run(() => _mediaPlayer.Stop());
+
+            _totalLengthMs = 0;
+            _seekApplied = false;
+            _pendingSeekMs = t;
+            _lastTimeMs = -1;
+            _stallTicks = 0;
+
+            IniciarReproduccion(_movieUrlPendiente);
+            _recuperando = false;
         }
 
         // ── Alt+Tab fix ───────────────────────────────────────────────────────
@@ -203,6 +247,14 @@ namespace MyCinema.Views
             });
         }
 
+        private void MediaPlayer_EndReached(object sender, EventArgs e)
+        {
+            // Película terminada: no es un cuelgue (apaga el watchdog) y se
+            // cierra el reproductor, que ya marca como vista al superar el 90%.
+            _expectedPlaying = false;
+            Dispatcher.BeginInvoke(new Action(CerrarReproductor));
+        }
+
         private void MediaPlayer_EncounteredError(object sender, EventArgs e)
         {
             Dispatcher.Invoke(() =>
@@ -218,6 +270,8 @@ namespace MyCinema.Views
         {
             _uiSyncTimer?.Stop();
             _activityTimer?.Stop();
+            _seekTimer?.Stop();
+            _expectedPlaying = false;
 
             if (_parentWindow != null)
             {
@@ -237,12 +291,45 @@ namespace MyCinema.Views
         {
             if (_mediaPlayer == null) return;
 
+            long timeMs = _mediaPlayer.Time;
+
             if (!_isDraggingSlider && _mediaPlayer.IsPlaying)
             {
                 TimeSlider.Value = _mediaPlayer.Position;
-                LblCurrentTime.Text = TimeSpan.FromMilliseconds(_mediaPlayer.Time).ToString(@"hh\:mm\:ss");
+                LblCurrentTime.Text = TimeSpan.FromMilliseconds(timeMs).ToString(@"hh\:mm\:ss");
                 if (_totalLengthMs > 0)
                     LblTotalTime.Text = TimeSpan.FromMilliseconds(_totalLengthMs).ToString(@"hh\:mm\:ss");
+            }
+
+            // Watchdog: tiempo congelado cuando deberíamos estar reproduciendo.
+            if (_expectedPlaying && !_recuperando && !_isDraggingSlider && _seekDeltaMs == 0)
+            {
+                _stallTicks = (timeMs == _lastTimeMs) ? _stallTicks + 1 : 0;
+                if (_stallTicks >= 12)  // 12 ticks x 500ms = 6s clavado
+                {
+                    _stallTicks = 0;
+                    RecuperarReproduccion();
+                }
+            }
+            _lastTimeMs = timeMs;
+
+            // Autoguardado de progreso cada 30s: si la app o VLC mueren,
+            // "continuar viendo" no pierde la sesión completa.
+            if (++_autosaveTicks >= 60 && _expectedPlaying && timeMs > 5000)
+            {
+                _autosaveTicks = 0;
+                GuardarProgresoSilencioso(timeMs / 1000.0);
+            }
+        }
+
+        private void GuardarProgresoSilencioso(double seconds)
+        {
+            var window = _parentWindow ?? Window.GetWindow(this);
+            if (window?.DataContext is MyCinema.ViewModels.MainViewModel mainVm
+                && mainVm.SelectedMovie != null)
+            {
+                var dbService = ((App)Application.Current).GetService<MyCinema.Services.IDatabaseService>();
+                _ = dbService?.SaveProgressAsync(mainVm.SelectedMovie.Id, seconds);
             }
         }
 
@@ -259,11 +346,11 @@ namespace MyCinema.Views
                     e.Handled = true;
                     break;
                 case Key.Right:
-                    _mediaPlayer.Time += 10000;
+                    AcumularSeek(+10000);
                     e.Handled = true;
                     break;
                 case Key.Left:
-                    _mediaPlayer.Time = Math.Max(0, _mediaPlayer.Time - 10000);
+                    AcumularSeek(-10000);
                     e.Handled = true;
                     break;
                 case Key.Up:
@@ -277,6 +364,34 @@ namespace MyCinema.Views
             }
 
             UserControl_MouseMove(sender, null);
+        }
+
+        // Acumula saltos de flechas y aplica un único seek 300ms después de la
+        // última pulsación. Feedback inmediato en el label; el video salta una
+        // sola vez (cada seek sobre rclone es caro).
+        private void AcumularSeek(long deltaMs)
+        {
+            if (_mediaPlayer == null) return;
+            _seekDeltaMs += deltaMs;
+
+            long preview = Math.Max(0, _mediaPlayer.Time + _seekDeltaMs);
+            if (_totalLengthMs > 0) preview = Math.Min(preview, _totalLengthMs);
+            LblCurrentTime.Text = TimeSpan.FromMilliseconds(preview).ToString(@"hh\:mm\:ss");
+
+            _seekTimer.Stop();
+            _seekTimer.Start();
+        }
+
+        private void SeekTimer_Tick(object sender, EventArgs e)
+        {
+            _seekTimer.Stop();
+            if (_mediaPlayer == null || _seekDeltaMs == 0) { _seekDeltaMs = 0; return; }
+
+            long target = Math.Max(0, _mediaPlayer.Time + _seekDeltaMs);
+            if (_totalLengthMs > 0) target = Math.Min(target, Math.Max(0, _totalLengthMs - 2000));
+            _seekDeltaMs = 0;
+            _stallTicks = 0;      // un seek legítimo no debe contar como cuelgue
+            _mediaPlayer.Time = target;
         }
 
         // ── Controles UI ─────────────────────────────────────────────────────
@@ -308,11 +423,14 @@ namespace MyCinema.Views
 
             if (_mediaPlayer.IsPlaying)
             {
+                _expectedPlaying = false;   // pausa del usuario: el watchdog descansa
                 _mediaPlayer.Pause();
                 IconPlayPause.Kind = MaterialDesignThemes.Wpf.PackIconKind.Play;
             }
             else
             {
+                _expectedPlaying = true;
+                _stallTicks = 0;
                 _mediaPlayer.Play();
                 IconPlayPause.Kind = MaterialDesignThemes.Wpf.PackIconKind.Pause;
             }
@@ -343,7 +461,11 @@ namespace MyCinema.Views
         private void TimeSlider_DragCompleted(object sender, MouseButtonEventArgs e)
         {
             _isDraggingSlider = false;
-            if (_mediaPlayer != null) _mediaPlayer.Position = (float)TimeSlider.Value;
+            if (_mediaPlayer != null)
+            {
+                _stallTicks = 0;  // darle aire al buffer tras el salto
+                _mediaPlayer.Position = (float)TimeSlider.Value;
+            }
         }
 
         // ── Cerrar ───────────────────────────────────────────────────────────
@@ -352,9 +474,11 @@ namespace MyCinema.Views
         {
             if (_isCerrando) return;
             _isCerrando = true;
+            _expectedPlaying = false;
 
             _uiSyncTimer?.Stop();
             _activityTimer?.Stop();
+            _seekTimer?.Stop();
 
             double currentSeconds = (_mediaPlayer != null && _mediaPlayer.Time > 0)
                 ? _mediaPlayer.Time / 1000.0
