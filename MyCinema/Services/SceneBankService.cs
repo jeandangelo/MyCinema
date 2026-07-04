@@ -16,7 +16,11 @@ namespace MyCinema.Services
     // milisegundos, tags kebab-case sin acentos, ids estables "<tmdb>-NN".
     public class SceneBankService : ISceneBankService
     {
-        private const string RutaPorDefecto = @"X:\CineReel\scene_bank";
+        // LOCAL a propósito (decisión jul-2026): escribir sobre la unidad
+        // rclone mientras VLC streamea de ella provocaba IOException del
+        // dispositivo. El banco son JSONs chicos; el respaldo a Drive es
+        // un rclone copy aparte, nunca escritura directa.
+        private const string RutaPorDefecto = @"C:\CineReel\scene_bank";
 
         private static readonly JsonSerializerOptions _json = new()
         {
@@ -101,9 +105,29 @@ namespace MyCinema.Services
                 AudioPeak = false,
             });
 
-            await EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json));
-            await ActualizarTagsAsync(data.Scenes.SelectMany(s => s.Tags));
-            await RegenerarIndiceAsync(scenesDir);
+            // La escena es lo crítico: con reintentos. Tags e índice son
+            // derivados regenerables: best-effort, nunca abortan un guardado
+            // que ya está en disco.
+            await ReintentarAsync(() =>
+                EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
+
+            try { await ActualizarTagsAsync(data.Scenes.SelectMany(s => s.Tags)); }
+            catch { /* se regenera en el próximo guardado */ }
+            try { await RegenerarIndiceAsync(scenesDir); }
+            catch { /* ídem */ }
+        }
+
+        // Reintentos con espera creciente para errores transitorios de E/S.
+        private static async Task ReintentarAsync(Func<Task> operacion, int intentos = 3)
+        {
+            for (int i = 1; ; i++)
+            {
+                try { await operacion(); return; }
+                catch (IOException) when (i < intentos)
+                {
+                    await Task.Delay(400 * i);
+                }
+            }
         }
 
         // Ids estables: max correlativo existente + 1 (no se renumera al borrar).

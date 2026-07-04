@@ -37,6 +37,10 @@ namespace MyCinema.Views
             LblRango.Text = $"{Formatear(tsIn)}  →  {Formatear(tsOut)}";
             _tagOptions = tagsCanonicos.Select(t => new TagOption { Name = t }).ToList();
             TagsControl.ItemsSource = _tagOptions;
+
+            // Foco directo al primer campo de texto: llegar tecleando desde
+            // el reproductor no debe requerir un clic extra.
+            Loaded += (s, e) => TxtTagsNuevos.Focus();
         }
 
         private static string Formatear(TimeSpan t) =>
