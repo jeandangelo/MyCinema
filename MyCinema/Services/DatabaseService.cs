@@ -60,6 +60,27 @@ namespace MyCinema.Services
 
         // --- MODO LETTERBOXD ---
 
+        // Solo el rating: no toca la review existente (a diferencia de
+        // SetRatingAndReviewAsync, que pisa ambos campos).
+        public async Task SetRatingAsync(int tmdbId, double? userRating)
+        {
+            await Init();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.UserRating = userRating;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie
+                {
+                    TmdbId = tmdbId,
+                    UserRating = userRating
+                });
+            }
+        }
+
         public async Task SetRatingAndReviewAsync(int tmdbId, double? userRating, string reviewText)
         {
             await Init();

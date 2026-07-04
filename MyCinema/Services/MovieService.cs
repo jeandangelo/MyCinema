@@ -43,6 +43,35 @@ namespace MyCinema.Services
             }
             catch { return new List<Movie>(); }
         }
+
+        // Director desde los créditos de TMDB (para el JSON del banco de escenas).
+        public async Task<string> GetDirectorAsync(int movieId)
+        {
+            try
+            {
+                string url = $"{BaseUrl}/movie/{movieId}/credits?api_key={ApiKey}";
+                var stream = await _httpClient.GetStreamAsync(url);
+                var result = await JsonSerializer.DeserializeAsync<CreditsResponse>(stream, _options);
+                foreach (var c in result?.Crew ?? new List<CrewMember>())
+                    if (c.Job == "Director") return c.Name;
+                return "";
+            }
+            catch { return ""; }
+        }
+    }
+
+    public class CreditsResponse
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("crew")]
+        public List<CrewMember> Crew { get; set; }
+    }
+
+    public class CrewMember
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string Name { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("job")]
+        public string Job { get; set; }
     }
 
     public class MovieResponse

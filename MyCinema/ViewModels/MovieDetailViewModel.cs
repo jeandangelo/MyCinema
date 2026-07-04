@@ -28,6 +28,24 @@ namespace MyCinema.ViewModels
         private bool _isInWatchlist;
         public bool IsInWatchlist { get => _isInWatchlist; set => SetProperty(ref _isInWatchlist, value); }
 
+        // Rating propio estilo Letterboxd (0.5–5.0 en pasos de 0.5; 0 = sin rating).
+        // Se persiste en la BD y viaja al JSON del banco de escenas al marcar escenas.
+        private double _userRating;
+        public double UserRating
+        {
+            get => _userRating;
+            set
+            {
+                if (!SetProperty(ref _userRating, value)) return;
+                OnPropertyChanged(nameof(UserRatingDisplay));
+                _ = _databaseService.SetRatingAsync(
+                        SelectedMovie.Id, value > 0 ? value : (double?)null);
+            }
+        }
+
+        public string UserRatingDisplay => _userRating > 0
+            ? $"★ {_userRating:0.#}" : "Sin calificar";
+
         
 
 
@@ -66,6 +84,7 @@ namespace MyCinema.ViewModels
             });
 
             _ = LoadSavedLinkAsync();
+            _ = LoadRatingAsync();
 
             AddToWatchlistCommand = new RelayCommand(async o => await ToggleWatchlistAsync());
             _ = LoadWatchlistStateAsync();
@@ -119,6 +138,15 @@ namespace MyCinema.ViewModels
             {
                 IsFileLinked = false;
             }
+        }
+
+        // Carga inicial del rating sin disparar el guardado (setter directo al campo).
+        private async Task LoadRatingAsync()
+        {
+            var saved = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
+            _userRating = saved?.UserRating ?? 0;
+            OnPropertyChanged(nameof(UserRating));
+            OnPropertyChanged(nameof(UserRatingDisplay));
         }
 
         // Chequeo de acceso en segundo plano: si la primera consulta falla,

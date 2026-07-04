@@ -30,6 +30,10 @@ namespace MyCinema.Views
         private bool _expectedPlaying = false;
         private bool _recuperando = false;
 
+        // Marcador de escenas ([I] = in, [O] = out + popup).
+        private long _sceneInMs = -1;
+        private DispatcherTimer _toastTimer;
+
         private Window _parentWindow;
 
         private WindowState _previousWindowState;
@@ -70,6 +74,9 @@ namespace MyCinema.Views
             // al soltar; sobre rclone cada seek es caro y el spam colgaba VLC.
             _seekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
             _seekTimer.Tick += SeekTimer_Tick;
+
+            _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
+            _toastTimer.Tick += (s, e) => { _toastTimer.Stop(); SceneToast.Visibility = Visibility.Collapsed; };
 
             _mediaPlayer.EncounteredError += MediaPlayer_EncounteredError;
             _mediaPlayer.LengthChanged += MediaPlayer_LengthChanged;
@@ -361,9 +368,125 @@ namespace MyCinema.Views
                     VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5);
                     e.Handled = true;
                     break;
+                case Key.I:
+                    _sceneInMs = _mediaPlayer.Time;
+                    MostrarToast($"🎬 IN marcado: {FormatearMs(_sceneInMs)}   (pulsa [O] al final de la escena)");
+                    e.Handled = true;
+                    break;
+                case Key.O:
+                    MarcarOut();
+                    e.Handled = true;
+                    break;
             }
 
             UserControl_MouseMove(sender, null);
+        }
+
+        // ── Marcador de escenas ──────────────────────────────────────────────
+
+        private static string FormatearMs(long ms)
+        {
+            var t = TimeSpan.FromMilliseconds(ms);
+            return $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
+        }
+
+        private void MostrarToast(string mensaje)
+        {
+            SceneToastText.Text = mensaje;
+            SceneToast.Visibility = Visibility.Visible;
+            _toastTimer.Stop();
+            _toastTimer.Start();
+        }
+
+        private async void MarcarOut()
+        {
+            if (_sceneInMs < 0)
+            {
+                MostrarToast("Primero marca el inicio de la escena con [I]");
+                return;
+            }
+
+            long outMs = _mediaPlayer.Time;
+            if (outMs <= _sceneInMs)
+            {
+                MostrarToast("El OUT debe ser posterior al IN; vuelve a marcar con [I]");
+                return;
+            }
+
+            // Pausamos mientras el popup está abierto.
+            bool estabaReproduciendo = _mediaPlayer.IsPlaying;
+            if (estabaReproduciendo)
+            {
+                _expectedPlaying = false;
+                _mediaPlayer.Pause();
+            }
+
+            var window = _parentWindow ?? Window.GetWindow(this);
+            if (window?.DataContext is not MyCinema.ViewModels.MainViewModel mainVm
+                || mainVm.SelectedMovie == null)
+            {
+                MostrarToast("No hay película seleccionada; no se puede guardar la escena");
+                return;
+            }
+
+            var app = (App)Application.Current;
+            var bank = app.GetService<MyCinema.Services.ISceneBankService>();
+
+            try
+            {
+                var dialog = new SceneMarkerDialog(
+                    TimeSpan.FromMilliseconds(_sceneInMs),
+                    TimeSpan.FromMilliseconds(outMs),
+                    await bank.GetCanonicalTagsAsync())
+                { Owner = window };
+
+                if (dialog.ShowDialog() == true)
+                {
+                    var db = app.GetService<MyCinema.Services.IDatabaseService>();
+                    var movies = app.GetService<MyCinema.Services.IMovieService>();
+
+                    var local = await db.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
+                    var historial = await db.GetWatchHistoryAsync(mainVm.SelectedMovie.Id);
+                    string director = await movies.GetDirectorAsync(mainVm.SelectedMovie.Id);
+
+                    await bank.AddSceneAsync(new MyCinema.Models.SceneDraft
+                    {
+                        TmdbId = mainVm.SelectedMovie.Id,
+                        Title = mainVm.SelectedMovie.Title,
+                        Director = director,
+                        Year = int.TryParse(mainVm.SelectedMovie.Year, out int y) ? y : 0,
+                        FilePath = local?.FilePath ?? mainVm.SelectedMovie.VideoUrl,
+                        Rating = local?.UserRating ?? 0,
+                        WatchedAt = historial.Count > 0 ? historial[0].WatchedAt : null,
+                        In = TimeSpan.FromMilliseconds(_sceneInMs),
+                        Out = TimeSpan.FromMilliseconds(outMs),
+                        Tags = dialog.TagsSeleccionados,
+                        Mood = dialog.Mood,
+                        Intensity = dialog.Intensidad,
+                        Note = dialog.Nota,
+                        IntroCandidate = dialog.CandidataIntro,
+                    });
+
+                    MostrarToast($"✅ Escena guardada: {FormatearMs(_sceneInMs)} → {FormatearMs(outMs)}");
+                    _sceneInMs = -1;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo guardar la escena:\n{ex.Message}",
+                    "Banco de escenas", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                if (estabaReproduciendo)
+                {
+                    _expectedPlaying = true;
+                    _stallTicks = 0;
+                    _mediaPlayer.Play();
+                }
+                this.Focus();
+                Keyboard.Focus(this);
+            }
         }
 
         // Acumula saltos de flechas y aplica un único seek 300ms después de la

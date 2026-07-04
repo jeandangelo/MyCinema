@@ -1,0 +1,79 @@
+<Window x:Class="MyCinema.Views.SceneMarkerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        Title="Marcar escena"
+        Width="520" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        Background="#181818"
+        WindowStyle="ToolWindow"
+        ShowInTaskbar="False">
+
+    <StackPanel Margin="24">
+
+        <TextBlock x:Name="LblRango" FontSize="20" FontWeight="Bold"
+                   Foreground="White" Margin="0,0,0,16"
+                   Text="00:00:00.000 → 00:00:00.000"/>
+
+        <!-- Tags canónicos (tags.json) como chips seleccionables -->
+        <TextBlock Text="Tags" Foreground="Gray" FontWeight="Bold" Margin="0,0,0,6"/>
+        <ItemsControl x:Name="TagsControl" Margin="0,0,0,10">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <CheckBox Content="{Binding Name}"
+                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                              Foreground="White" Margin="0,0,12,6"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBox x:Name="TxtTagsNuevos"
+                 materialDesign:HintAssist.Hint="Tags nuevos (separados por coma)"
+                 Style="{StaticResource MaterialDesignFilledTextBox}"
+                 Foreground="White" Margin="0,0,0,16"/>
+
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBox x:Name="TxtMood" Grid.Column="0"
+                     materialDesign:HintAssist.Hint="Mood (ej: brutal, nostálgico)"
+                     Style="{StaticResource MaterialDesignFilledTextBox}"
+                     Foreground="White"/>
+
+            <StackPanel Grid.Column="2">
+                <TextBlock Foreground="Gray" FontWeight="Bold">
+                    <Run Text="Intensidad: "/><Run x:Name="LblIntensidad" Text="3"/>
+                </TextBlock>
+                <Slider x:Name="SliderIntensidad" Minimum="1" Maximum="5"
+                        Value="3" TickFrequency="1" IsSnapToTickEnabled="True"
+                        ValueChanged="SliderIntensidad_ValueChanged"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBox x:Name="TxtNota"
+                 materialDesign:HintAssist.Hint="Nota (ej: Pelea del pasillo)"
+                 Style="{StaticResource MaterialDesignFilledTextBox}"
+                 Foreground="White" Margin="0,0,0,16"/>
+
+        <CheckBox x:Name="ChkIntro" Content="Candidata a intro del reel"
+                  Foreground="White" Margin="0,0,0,20"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="CANCELAR" Click="BtnCancelar_Click"
+                    Style="{StaticResource MaterialDesignFlatButton}"
+                    Foreground="#AAA" Margin="0,0,10,0"/>
+            <Button Content="GUARDAR ESCENA" Click="BtnGuardar_Click"
+                    Background="#E50914" BorderThickness="0" Foreground="White"
+                    Padding="16,8" FontWeight="Bold"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

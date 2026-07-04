@@ -8,5 +8,6 @@ namespace MyCinema.Services
     {
         Task<List<Movie>> GetPopularMoviesAsync();
         Task<List<Movie>> SearchMoviesAsync(string query);
+        Task<string> GetDirectorAsync(int movieId);
     }
 }

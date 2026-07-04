@@ -23,6 +23,9 @@ namespace MyCinema.Services
         // Guarda/actualiza la calificación y reseña personal
         Task SetRatingAndReviewAsync(int tmdbId, double? userRating, string reviewText);
 
+        // Solo la calificación (no toca la reseña existente)
+        Task SetRatingAsync(int tmdbId, double? userRating);
+
         // Marca como vista y registra la fecha en el diario (WatchEntry)
         Task MarkAsWatchedAsync(int tmdbId);
 

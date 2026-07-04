@@ -23,6 +23,7 @@ namespace MyCinema
             services.AddSingleton<IFileDialogService, FileDialogService>();
             services.AddSingleton<IDialogService, DialogService>();
             services.AddSingleton<ISessionService, SessionService>();
+            services.AddSingleton<ISceneBankService, SceneBankService>();
 
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<HomeViewModel>();

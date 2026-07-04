@@ -51,6 +51,22 @@
                     <TextBlock Text="{Binding SelectedMovie.Rating}" Foreground="White" FontWeight="Bold" Margin="5,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
+                <!-- Rating propio (estilo Letterboxd): 0.5 a 5 estrellas.
+                     Se guarda en la BD y viaja al banco de escenas de CineReel. -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                    <TextBlock Text="Mi rating:" Foreground="Gray" FontWeight="Bold"
+                               VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <Slider Width="180"
+                            Minimum="0" Maximum="5"
+                            TickFrequency="0.5" IsSnapToTickEnabled="True"
+                            Value="{Binding UserRating, Mode=TwoWay}"
+                            Foreground="#00E054"
+                            VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding UserRatingDisplay}"
+                               Foreground="#00E054" FontWeight="Bold" FontSize="16"
+                               VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </StackPanel>
+
                 <!-- Botonera -->
                 <StackPanel Orientation="Horizontal" Margin="0,20,0,30">
                     <Button Command="{Binding PlayMovieCommand}" Width="160" Height="50" BorderThickness="0" Margin="0,0,20,0">

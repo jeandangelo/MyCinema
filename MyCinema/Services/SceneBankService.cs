@@ -1,0 +1,206 @@
+using MyCinema.Models;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace MyCinema.Services
+{
+    // Escribe el banco de escenas según SCHEMA.md (contrato con CineReel).
+    // Reglas clave: escritura atómica (*.tmp + rename), timestamps con
+    // milisegundos, tags kebab-case sin acentos, ids estables "<tmdb>-NN".
+    public class SceneBankService : ISceneBankService
+    {
+        private const string RutaPorDefecto = @"X:\CineReel\scene_bank";
+
+        private static readonly JsonSerializerOptions _json = new()
+        {
+            WriteIndented = true,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        };
+
+        public string SceneBankPath { get; }
+
+        public SceneBankService()
+        {
+            SceneBankPath = CargarRutaConfigurada();
+        }
+
+        // settings.json de la app: { "scene_bank": "X:\\CineReel\\scene_bank" }.
+        // Si no existe, se crea con el default para que sea editable a mano.
+        private static string CargarRutaConfigurada()
+        {
+            try
+            {
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyCinema");
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, "settings.json");
+
+                if (File.Exists(file))
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(file));
+                    if (doc.RootElement.TryGetProperty("scene_bank", out var p)
+                        && !string.IsNullOrWhiteSpace(p.GetString()))
+                        return p.GetString();
+                }
+                else
+                {
+                    File.WriteAllText(file, JsonSerializer.Serialize(
+                        new Dictionary<string, string> { ["scene_bank"] = RutaPorDefecto }, _json));
+                }
+            }
+            catch { /* config corrupta: seguimos con el default */ }
+            return RutaPorDefecto;
+        }
+
+        public async Task<List<string>> GetCanonicalTagsAsync()
+        {
+            var tagsFile = await LeerTagsAsync();
+            return tagsFile.Tags;
+        }
+
+        public async Task AddSceneAsync(SceneDraft draft)
+        {
+            var scenesDir = Path.Combine(SceneBankPath, "scenes");
+            Directory.CreateDirectory(scenesDir);
+
+            var path = Path.Combine(scenesDir, $"{draft.TmdbId}.json");
+            var data = File.Exists(path)
+                ? JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path))
+                : new SceneBankFile();
+
+            // La metadata de la película siempre se refresca (el rating puede
+            // haber cambiado desde la última escena marcada).
+            data.SchemaVersion = 1;
+            data.TmdbId = draft.TmdbId;
+            data.Title = draft.Title;
+            data.Director = draft.Director ?? "";
+            data.Year = draft.Year;
+            data.File = (draft.FilePath ?? "").Replace('\\', '/');
+            data.Rating = draft.Rating;
+            data.WatchedAt = draft.WatchedAt?.ToString("yyyy-MM-dd") ?? data.WatchedAt;
+
+            data.Scenes.Add(new SceneBankScene
+            {
+                Id = SiguienteId(data),
+                In = FormatearTs(draft.In),
+                Out = FormatearTs(draft.Out),
+                Tags = draft.Tags.Select(NormalizarTag)
+                                 .Where(t => t.Length > 0).Distinct().ToList(),
+                Mood = string.IsNullOrWhiteSpace(draft.Mood) ? null : draft.Mood.Trim().ToLowerInvariant(),
+                Intensity = Math.Clamp(draft.Intensity, 1, 5),
+                Note = string.IsNullOrWhiteSpace(draft.Note) ? null : draft.Note.Trim(),
+                IntroCandidate = draft.IntroCandidate,
+                LookOverride = null,
+                AudioPeak = false,
+            });
+
+            await EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json));
+            await ActualizarTagsAsync(data.Scenes.SelectMany(s => s.Tags));
+            await RegenerarIndiceAsync(scenesDir);
+        }
+
+        // Ids estables: max correlativo existente + 1 (no se renumera al borrar).
+        private static string SiguienteId(SceneBankFile data)
+        {
+            int max = 0;
+            foreach (var s in data.Scenes)
+            {
+                var partes = (s.Id ?? "").Split('-');
+                if (partes.Length == 2 && int.TryParse(partes[1], out int n) && n > max)
+                    max = n;
+            }
+            return $"{data.TmdbId}-{max + 1:00}";
+        }
+
+        private static string FormatearTs(TimeSpan t) =>
+            $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
+
+        // "Plano Secuencia" -> "plano-secuencia" (minúsculas, sin acentos, kebab).
+        private static string NormalizarTag(string tag)
+        {
+            var limpio = (tag ?? "").Trim().ToLowerInvariant().Replace(' ', '-');
+            var sinAcentos = new StringBuilder();
+            foreach (var c in limpio.Normalize(NormalizationForm.FormD))
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sinAcentos.Append(c);
+            return new string(sinAcentos.ToString()
+                .Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+        }
+
+        private async Task<TagsFile> LeerTagsAsync()
+        {
+            var path = Path.Combine(SceneBankPath, "tags.json");
+            if (File.Exists(path))
+            {
+                try
+                {
+                    return JsonSerializer.Deserialize<TagsFile>(await File.ReadAllTextAsync(path))
+                           ?? new TagsFile();
+                }
+                catch { /* corrupto: se regenera abajo */ }
+            }
+            return new TagsFile
+            {
+                Tags = new List<string>
+                {
+                    "monologo", "inspirador", "violenta", "iconica", "estetica", "halloween",
+                    "terror", "plano-secuencia", "apertura", "final", "romance", "nostalgico",
+                },
+            };
+        }
+
+        private async Task ActualizarTagsAsync(IEnumerable<string> tagsUsados)
+        {
+            var tagsFile = await LeerTagsAsync();
+            var nuevos = tagsUsados.Where(t => !tagsFile.Tags.Contains(t)).Distinct().ToList();
+            if (nuevos.Count == 0 && File.Exists(Path.Combine(SceneBankPath, "tags.json"))) return;
+
+            tagsFile.Tags.AddRange(nuevos);
+            await EscribirAtomicoAsync(Path.Combine(SceneBankPath, "tags.json"),
+                                       JsonSerializer.Serialize(tagsFile, _json));
+        }
+
+        private async Task RegenerarIndiceAsync(string scenesDir)
+        {
+            var index = new MoviesIndexFile();
+            foreach (var f in Directory.EnumerateFiles(scenesDir, "*.json").OrderBy(f => f))
+            {
+                try
+                {
+                    var m = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(f));
+                    if (m == null) continue;
+                    index.Movies.Add(new MoviesIndexEntry
+                    {
+                        TmdbId = m.TmdbId,
+                        Title = m.Title,
+                        Year = m.Year,
+                        Director = m.Director,
+                        Rating = m.Rating,
+                        WatchedAt = m.WatchedAt,
+                        SceneCount = m.Scenes.Count,
+                        File = m.File,
+                    });
+                }
+                catch { /* archivo a medias o corrupto: no rompe el índice */ }
+            }
+            await EscribirAtomicoAsync(Path.Combine(SceneBankPath, "movies.json"),
+                                       JsonSerializer.Serialize(index, _json));
+        }
+
+        // SCHEMA.md: escribir a *.json.tmp y renombrar, para que CineReel
+        // nunca lea un archivo a medias.
+        private static async Task EscribirAtomicoAsync(string path, string contenido)
+        {
+            var tmp = path + ".tmp";
+            await File.WriteAllTextAsync(tmp, contenido);
+            File.Move(tmp, path, overwrite: true);
+        }
+    }
+}

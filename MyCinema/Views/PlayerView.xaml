@@ -86,6 +86,18 @@
                     </StackPanel>
                 </Grid>
 
+                <!-- Toast del marcador de escenas: feedback de [I]/[O] -->
+                <Border x:Name="SceneToast"
+                        Visibility="Collapsed"
+                        Background="#DD101010"
+                        BorderBrush="#E50914" BorderThickness="0,0,0,2"
+                        CornerRadius="4" Padding="16,8"
+                        HorizontalAlignment="Center" VerticalAlignment="Top"
+                        Margin="0,30,0,0">
+                    <TextBlock x:Name="SceneToastText" Foreground="White"
+                               FontSize="16" FontWeight="Bold"/>
+                </Border>
+
                 <!-- Overlay de "cargando" mientras VLC hace buffering tras un seek -->
                 <Grid x:Name="LoadingOverlay"
                       Background="#88000000"
