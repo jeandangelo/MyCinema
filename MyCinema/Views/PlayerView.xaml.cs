@@ -30,6 +30,7 @@ namespace MyCinema.Views
         private int _autosaveTicks = 0;
         private bool _expectedPlaying = false;
         private bool _recuperando = false;
+        private int _recuperacionesSeguidas = 0;
 
         // Marcador de escenas ([I] = in, [O] = out + popup).
         private long _sceneInMs = -1;
@@ -143,6 +144,12 @@ namespace MyCinema.Views
         // archivo que aún no servía datos y se quedaba en negro para siempre.
         private async void PrepararYReproducir(string movieUrl)
         {
+            // El VideoView engancha su ventana nativa AL CARGARSE; si en ese
+            // momento no tiene MediaPlayer, LibVLC aborta el attach ("No
+            // MediaPlayer is set, aborting...") y el video queda negro para
+            // siempre. Se asigna ANTES de cualquier espera del calentamiento.
+            VlcVideoView.MediaPlayer = _mediaPlayer;
+
             if (movieUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 IniciarReproduccion(movieUrl);
@@ -190,9 +197,10 @@ namespace MyCinema.Views
         {
             try
             {
-                // Asignamos el MediaPlayer al VideoView aquí, cuando el HWND
-                // nativo ya está garantizado por el DispatcherPriority.Loaded.
-                VlcVideoView.MediaPlayer = _mediaPlayer;
+                // Idempotente: normalmente ya lo asignó PrepararYReproducir
+                // antes del calentamiento; esto cubre la ruta de recuperación.
+                if (VlcVideoView.MediaPlayer == null)
+                    VlcVideoView.MediaPlayer = _mediaPlayer;
 
                 var options = new[]
                 {
@@ -230,6 +238,23 @@ namespace MyCinema.Views
         {
             if (_isCerrando || _recuperando || string.IsNullOrEmpty(_movieUrlPendiente)) return;
             _recuperando = true;
+
+            // Tope: si 3 recuperaciones seguidas no lograron avanzar ni un
+            // frame, la unidad no está sirviendo datos. Mensaje claro y
+            // salida limpia en vez de spinner infinito.
+            if (++_recuperacionesSeguidas > 3)
+            {
+                _recuperando = false;
+                MessageBox.Show(
+                    "La unidad de video no está sirviendo datos (Drive/rclone sin respuesta).\n\n" +
+                    "Prueba en este orden:\n" +
+                    "  1. Espera un minuto y reintenta (Drive a veces limita el ritmo).\n" +
+                    "  2. Reinicia el montaje rclone de X:.\n" +
+                    "Tu progreso quedó guardado.",
+                    "Reproducción interrumpida", MessageBoxButton.OK, MessageBoxImage.Warning);
+                CerrarReproductor();
+                return;
+            }
 
             // _lastTimeMs y no _mediaPlayer.Time: en estado Ended/Error VLC
             // reporta -1 y reiniciaríamos la película desde cero.
@@ -385,8 +410,12 @@ namespace MyCinema.Views
             // Watchdog: tiempo congelado cuando deberíamos estar reproduciendo.
             if (_expectedPlaying && !_recuperando && !_isDraggingSlider && _seekDeltaMs == 0)
             {
-                _stallTicks = (timeMs == _lastTimeMs) ? _stallTicks + 1 : 0;
-                if (_stallTicks >= 12)  // 12 ticks x 500ms = 6s clavado
+                if (timeMs != _lastTimeMs)
+                {
+                    _stallTicks = 0;
+                    _recuperacionesSeguidas = 0;  // reproduce de verdad: contador limpio
+                }
+                else if (++_stallTicks >= 12)     // 12 ticks x 500ms = 6s clavado
                 {
                     _stallTicks = 0;
                     RecuperarReproduccion();

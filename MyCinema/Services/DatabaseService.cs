@@ -10,18 +10,31 @@ namespace MyCinema.Services
     public class DatabaseService : IDatabaseService
     {
         private SQLiteAsyncConnection _database;
+        private readonly Lazy<Task> _init;
 
-        private async Task Init()
+        public DatabaseService()
         {
-            if (_database != null) return;
+            // Init single-flight: el Home dispara varias consultas en paralelo
+            // al arrancar y el "if (_database != null) return" dejaba pasar a
+            // la segunda ANTES de que existieran las tablas
+            // (SQLiteException: no such table: LocalMovie).
+            _init = new Lazy<Task>(InitCore);
+        }
 
+        private Task Init() => _init.Value;
+
+        private async Task InitCore()
+        {
             var databasePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyCinema_Final_v2.db");
 
-            _database = new SQLiteAsyncConnection(databasePath);
-            await _database.CreateTableAsync<LocalMovie>();
-            await _database.CreateTableAsync<WatchEntry>();
-            await _database.CreateTableAsync<SceneMarker>();
-            await _database.CreateTableAsync<UserProfile>();
+            var db = new SQLiteAsyncConnection(databasePath);
+            await db.CreateTableAsync<LocalMovie>();
+            await db.CreateTableAsync<WatchEntry>();
+            await db.CreateTableAsync<SceneMarker>();
+            await db.CreateTableAsync<UserProfile>();
+
+            // Publicar la conexión SOLO con las tablas ya creadas.
+            _database = db;
         }
 
         // --- VINCULACIÓN DE ARCHIVO LOCAL (rclone) ---
