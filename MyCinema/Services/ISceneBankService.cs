@@ -14,7 +14,8 @@ namespace MyCinema.Services
 
         // Agrega una escena al JSON de la película (escritura atómica),
         // actualiza tags.json con tags nuevos y regenera movies.json.
-        Task AddSceneAsync(SceneDraft draft);
+        // Devuelve el id asignado ("<tmdb>-NN") para poder enriquecerla después.
+        Task<string> AddSceneAsync(SceneDraft draft);
 
         // Escenas de una película (null si la película no tiene JSON en el banco).
         Task<SceneBankFile> GetMovieScenesAsync(int tmdbId);

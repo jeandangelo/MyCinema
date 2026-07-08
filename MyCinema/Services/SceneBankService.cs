@@ -69,7 +69,7 @@ namespace MyCinema.Services
             return tagsFile.Tags;
         }
 
-        public async Task AddSceneAsync(SceneDraft draft)
+        public async Task<string> AddSceneAsync(SceneDraft draft)
         {
             var scenesDir = Path.Combine(SceneBankPath, "scenes");
             Directory.CreateDirectory(scenesDir);
@@ -90,9 +90,10 @@ namespace MyCinema.Services
             data.Rating = draft.Rating;
             data.WatchedAt = draft.WatchedAt?.ToString("yyyy-MM-dd") ?? data.WatchedAt;
 
+            string idAsignado = SiguienteId(data);
             data.Scenes.Add(new SceneBankScene
             {
-                Id = SiguienteId(data),
+                Id = idAsignado,
                 In = FormatearTs(draft.In),
                 Out = FormatearTs(draft.Out),
                 Tags = NormalizarTags(draft.Tags),
@@ -114,6 +115,8 @@ namespace MyCinema.Services
             catch { /* se regenera en el próximo guardado */ }
             try { await RegenerarIndiceAsync(scenesDir); }
             catch { /* ídem */ }
+
+            return idAsignado;
         }
 
         public async Task<SceneBankFile> GetMovieScenesAsync(int tmdbId)

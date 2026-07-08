@@ -561,41 +561,55 @@ namespace MyCinema.Views
 
             try
             {
+                // 1) El corte se guarda YA, con tags vacíos: es el dato caro
+                // (requiere estar viendo la película en el momento exacto).
+                // La etiqueta es enriquecimiento posterior opcional; cancelar
+                // el diálogo ya no pierde el corte.
+                var db = app.GetService<MyCinema.Services.IDatabaseService>();
+                var movies = app.GetService<MyCinema.Services.IMovieService>();
+
+                var local = await db.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
+                var historial = await db.GetWatchHistoryAsync(mainVm.SelectedMovie.Id);
+                string director = await movies.GetDirectorAsync(mainVm.SelectedMovie.Id);
+
+                long inMs = _sceneInMs;
+                string sceneId = await bank.AddSceneAsync(new MyCinema.Models.SceneDraft
+                {
+                    TmdbId = mainVm.SelectedMovie.Id,
+                    Title = mainVm.SelectedMovie.Title,
+                    Director = director,
+                    Year = int.TryParse(mainVm.SelectedMovie.Year, out int y) ? y : 0,
+                    FilePath = local?.FilePath ?? mainVm.SelectedMovie.VideoUrl,
+                    Rating = local?.UserRating ?? 0,
+                    WatchedAt = historial.Count > 0 ? historial[0].WatchedAt : null,
+                    In = TimeSpan.FromMilliseconds(inMs),
+                    Out = TimeSpan.FromMilliseconds(outMs),
+                });
+                _sceneInMs = -1;   // el corte ya está a salvo
+
+                // 2) Etiquetado como paso opcional.
                 var dialog = new SceneMarkerDialog(
-                    TimeSpan.FromMilliseconds(_sceneInMs),
+                    TimeSpan.FromMilliseconds(inMs),
                     TimeSpan.FromMilliseconds(outMs),
                     await bank.GetCanonicalTagsAsync())
                 { Owner = window };
 
                 if (dialog.ShowDialog() == true)
                 {
-                    var db = app.GetService<MyCinema.Services.IDatabaseService>();
-                    var movies = app.GetService<MyCinema.Services.IMovieService>();
-
-                    var local = await db.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
-                    var historial = await db.GetWatchHistoryAsync(mainVm.SelectedMovie.Id);
-                    string director = await movies.GetDirectorAsync(mainVm.SelectedMovie.Id);
-
-                    await bank.AddSceneAsync(new MyCinema.Models.SceneDraft
-                    {
-                        TmdbId = mainVm.SelectedMovie.Id,
-                        Title = mainVm.SelectedMovie.Title,
-                        Director = director,
-                        Year = int.TryParse(mainVm.SelectedMovie.Year, out int y) ? y : 0,
-                        FilePath = local?.FilePath ?? mainVm.SelectedMovie.VideoUrl,
-                        Rating = local?.UserRating ?? 0,
-                        WatchedAt = historial.Count > 0 ? historial[0].WatchedAt : null,
-                        In = TimeSpan.FromMilliseconds(_sceneInMs),
-                        Out = TimeSpan.FromMilliseconds(outMs),
-                        Tags = dialog.TagsSeleccionados,
-                        Mood = dialog.Mood,
-                        Intensity = dialog.Intensidad,
-                        Note = dialog.Nota,
-                        IntroCandidate = dialog.CandidataIntro,
-                    });
-
-                    MostrarToast($"✅ Escena guardada: {FormatearMs(_sceneInMs)} → {FormatearMs(outMs)}");
-                    _sceneInMs = -1;
+                    await bank.UpdateSceneAsync(mainVm.SelectedMovie.Id, sceneId,
+                        new MyCinema.Models.SceneEdit
+                        {
+                            Tags = dialog.TagsSeleccionados,
+                            Mood = dialog.Mood,
+                            Intensity = dialog.Intensidad,
+                            Note = dialog.Nota,
+                            IntroCandidate = dialog.CandidataIntro,
+                        });
+                    MostrarToast($"✅ Escena {sceneId} guardada: {FormatearMs(inMs)} → {FormatearMs(outMs)}");
+                }
+                else
+                {
+                    MostrarToast($"💾 Escena {sceneId} guardada sin etiquetar — complétala en el Panel de Escenas");
                 }
             }
             catch (Exception ex)
