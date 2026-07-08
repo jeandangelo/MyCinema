@@ -36,6 +36,23 @@ namespace MyCinema.Views
         private long _sceneInMs = -1;
         private DispatcherTimer _toastTimer;
 
+        // ── Autoridad única del cursor ────────────────────────────────────────
+        // Mouse.OverrideCursor es GLOBAL a la aplicación y el _activityTimer
+        // sigue corriendo durante un ShowDialog modal (bucle de dispatcher
+        // anidado). Antes, cualquier handler podía tocar el override y el tick
+        // del timer volvía a esconder el cursor con el diálogo abierto,
+        // dejándolo inusable en fullscreen. Regla: NADIE toca
+        // Mouse.OverrideCursor ni el _activityTimer salvo CambiarEstadoCursor.
+        private enum EstadoCursor
+        {
+            ControlesVisibles,          // cursor visible, auto-ocultado armado
+            ReproduciendoSinActividad,  // cursor oculto, controles ocultos
+            DialogoAbierto,             // cursor visible, auto-ocultado DESARMADO
+            Liberado,                   // player descargado: se devuelve el cursor a la app
+        }
+
+        private EstadoCursor _estadoCursor = EstadoCursor.ControlesVisibles;
+
         private Window _parentWindow;
 
         private WindowState _previousWindowState;
@@ -105,7 +122,7 @@ namespace MyCinema.Views
 
             RootGrid.SizeChanged += (s, args) => RepositionPopup();
 
-            _activityTimer.Start();
+            CambiarEstadoCursor(EstadoCursor.ControlesVisibles);
             _uiSyncTimer.Start();
 
             this.Focus();
@@ -375,9 +392,12 @@ namespace MyCinema.Views
         private void PlayerView_Unloaded(object sender, RoutedEventArgs e)
         {
             _uiSyncTimer?.Stop();
-            _activityTimer?.Stop();
             _seekTimer?.Stop();
             _expectedPlaying = false;
+
+            // Si el player se descarga con el cursor oculto, sin esto el resto
+            // de la app quedaba sin cursor (el override es global).
+            CambiarEstadoCursor(EstadoCursor.Liberado);
 
             if (_parentWindow != null)
             {
@@ -516,18 +536,6 @@ namespace MyCinema.Views
                 return;
             }
 
-            // Pausamos mientras el popup está abierto. El cursor se restaura
-            // SIEMPRE: OcultarControles() lo esconde a nivel de aplicación
-            // (Mouse.OverrideCursor es global) y dejaba el diálogo sin mouse.
-            bool estabaReproduciendo = _mediaPlayer.IsPlaying;
-            if (estabaReproduciendo)
-            {
-                _expectedPlaying = false;
-                _mediaPlayer.Pause();
-            }
-            _activityTimer.Stop();
-            Mouse.OverrideCursor = null;
-
             var window = _parentWindow ?? Window.GetWindow(this);
             if (window?.DataContext is not MyCinema.ViewModels.MainViewModel mainVm
                 || mainVm.SelectedMovie == null)
@@ -535,6 +543,18 @@ namespace MyCinema.Views
                 MostrarToast("No hay película seleccionada; no se puede guardar la escena");
                 return;
             }
+
+            // Pausamos mientras el popup está abierto. El estado DialogoAbierto
+            // desarma el auto-ocultado: sin él, el tick del _activityTimer
+            // (que sigue vivo durante el ShowDialog modal) volvía a esconder
+            // el cursor global y dejaba el diálogo sin mouse en fullscreen.
+            bool estabaReproduciendo = _mediaPlayer.IsPlaying;
+            if (estabaReproduciendo)
+            {
+                _expectedPlaying = false;
+                _mediaPlayer.Pause();
+            }
+            CambiarEstadoCursor(EstadoCursor.DialogoAbierto);
 
             var app = (App)Application.Current;
             var bank = app.GetService<MyCinema.Services.ISceneBankService>();
@@ -591,7 +611,8 @@ namespace MyCinema.Views
                     _stallTicks = 0;
                     _mediaPlayer.Play();
                 }
-                _activityTimer.Start();
+                // Diálogo cerrado: cursor visible y auto-ocultado rearmado.
+                CambiarEstadoCursor(EstadoCursor.ControlesVisibles);
                 this.Focus();
                 Keyboard.Focus(this);
             }
@@ -627,18 +648,49 @@ namespace MyCinema.Views
 
         // ── Controles UI ─────────────────────────────────────────────────────
 
+        private void CambiarEstadoCursor(EstadoCursor nuevo)
+        {
+            _estadoCursor = nuevo;
+            switch (nuevo)
+            {
+                case EstadoCursor.ControlesVisibles:
+                    Mouse.OverrideCursor = null;
+                    ControlsOverlay.Visibility = Visibility.Visible;
+                    _activityTimer.Stop();
+                    _activityTimer.Start();
+                    break;
+
+                case EstadoCursor.ReproduciendoSinActividad:
+                    Mouse.OverrideCursor = Cursors.None;
+                    ControlsOverlay.Visibility = Visibility.Collapsed;
+                    _activityTimer.Stop();
+                    break;
+
+                case EstadoCursor.DialogoAbierto:
+                    Mouse.OverrideCursor = null;
+                    _activityTimer.Stop();
+                    break;
+
+                case EstadoCursor.Liberado:
+                    Mouse.OverrideCursor = null;
+                    _activityTimer.Stop();
+                    break;
+            }
+        }
+
         private void UserControl_MouseMove(object sender, MouseEventArgs e)
         {
-            Mouse.OverrideCursor = null;
-            ControlsOverlay.Visibility = Visibility.Visible;
-            _activityTimer.Stop();
-            _activityTimer.Start();
+            // Con un diálogo abierto (o el player ya descargado), la actividad
+            // del mouse no debe rearmar el auto-ocultado.
+            if (_estadoCursor == EstadoCursor.DialogoAbierto || _estadoCursor == EstadoCursor.Liberado)
+                return;
+            CambiarEstadoCursor(EstadoCursor.ControlesVisibles);
         }
 
         private void OcultarControles()
         {
-            Mouse.OverrideCursor = Cursors.None;
-            ControlsOverlay.Visibility = Visibility.Collapsed;
+            if (_estadoCursor != EstadoCursor.ControlesVisibles) return;
+            CambiarEstadoCursor(EstadoCursor.ReproduciendoSinActividad);
         }
 
         private void BtnPlayPause_Click(object sender, RoutedEventArgs e)
@@ -708,8 +760,8 @@ namespace MyCinema.Views
             _expectedPlaying = false;
 
             _uiSyncTimer?.Stop();
-            _activityTimer?.Stop();
             _seekTimer?.Stop();
+            CambiarEstadoCursor(EstadoCursor.Liberado);
 
             double currentSeconds = (_mediaPlayer != null && _mediaPlayer.Time > 0)
                 ? _mediaPlayer.Time / 1000.0
