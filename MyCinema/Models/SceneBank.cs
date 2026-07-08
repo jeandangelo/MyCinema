@@ -64,6 +64,18 @@ namespace MyCinema.Models
         [JsonPropertyName("tags")] public List<string> Tags { get; set; } = new();
     }
 
+    // Campos editables de una escena existente (Panel de Escenas / diálogo
+    // en modo edición). El in/out y el id NUNCA se editan por esta vía.
+    public class SceneEdit
+    {
+        public List<string> Tags { get; set; } = new();
+        public string Mood { get; set; }
+        public int Intensity { get; set; } = 3;
+        public string Note { get; set; }
+        public bool IntroCandidate { get; set; }
+        public string LookOverride { get; set; }
+    }
+
     // Borrador que el diálogo del reproductor entrega al servicio.
     public class SceneDraft
     {

@@ -95,8 +95,7 @@ namespace MyCinema.Services
                 Id = SiguienteId(data),
                 In = FormatearTs(draft.In),
                 Out = FormatearTs(draft.Out),
-                Tags = draft.Tags.Select(NormalizarTag)
-                                 .Where(t => t.Length > 0).Distinct().ToList(),
+                Tags = NormalizarTags(draft.Tags),
                 Mood = string.IsNullOrWhiteSpace(draft.Mood) ? null : draft.Mood.Trim().ToLowerInvariant(),
                 Intensity = Math.Clamp(draft.Intensity, 1, 5),
                 Note = string.IsNullOrWhiteSpace(draft.Note) ? null : draft.Note.Trim(),
@@ -116,6 +115,91 @@ namespace MyCinema.Services
             try { await RegenerarIndiceAsync(scenesDir); }
             catch { /* ídem */ }
         }
+
+        public async Task<SceneBankFile> GetMovieScenesAsync(int tmdbId)
+        {
+            var path = RutaEscenas(tmdbId);
+            if (!File.Exists(path)) return null;
+            return JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path));
+        }
+
+        public async Task<List<SceneBankFile>> GetAllMoviesWithScenesAsync()
+        {
+            var resultado = new List<SceneBankFile>();
+            var scenesDir = Path.Combine(SceneBankPath, "scenes");
+            if (!Directory.Exists(scenesDir)) return resultado;
+
+            foreach (var f in Directory.EnumerateFiles(scenesDir, "*.json").OrderBy(f => f))
+            {
+                try
+                {
+                    var m = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(f));
+                    if (m != null && m.Scenes.Count > 0) resultado.Add(m);
+                }
+                catch { /* archivo corrupto: no rompe la vista global */ }
+            }
+            return resultado;
+        }
+
+        public async Task UpdateSceneAsync(int tmdbId, string sceneId, SceneEdit cambios)
+        {
+            var path = RutaEscenas(tmdbId);
+            var data = File.Exists(path)
+                ? JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path))
+                : null;
+
+            var escena = data?.Scenes.FirstOrDefault(s => s.Id == sceneId)
+                ?? throw new InvalidOperationException($"No existe la escena {sceneId} en el banco.");
+
+            // Solo campos de enriquecimiento; in/out e id son intocables.
+            escena.Tags = NormalizarTags(cambios.Tags);
+            escena.Mood = string.IsNullOrWhiteSpace(cambios.Mood) ? null : cambios.Mood.Trim().ToLowerInvariant();
+            escena.Intensity = Math.Clamp(cambios.Intensity, 1, 5);
+            escena.Note = string.IsNullOrWhiteSpace(cambios.Note) ? null : cambios.Note.Trim();
+            escena.IntroCandidate = cambios.IntroCandidate;
+            escena.LookOverride = string.IsNullOrWhiteSpace(cambios.LookOverride) ? null : cambios.LookOverride;
+
+            await ReintentarAsync(() =>
+                EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
+
+            try { await ActualizarTagsAsync(data.Scenes.SelectMany(s => s.Tags)); }
+            catch { /* derivado regenerable */ }
+            try { await RegenerarIndiceAsync(Path.Combine(SceneBankPath, "scenes")); }
+            catch { /* ídem */ }
+        }
+
+        public async Task DeleteSceneAsync(int tmdbId, string sceneId)
+        {
+            var path = RutaEscenas(tmdbId);
+            var data = File.Exists(path)
+                ? JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path))
+                : null;
+            if (data == null) return;
+
+            int eliminadas = data.Scenes.RemoveAll(s => s.Id == sceneId);
+            if (eliminadas == 0) return;
+
+            if (data.Scenes.Count == 0)
+            {
+                // Sin escenas la película no aporta nada al banco: se elimina el
+                // JSON y el índice se regenera sin ella. (El correlativo de ids
+                // se calcula del máximo existente, así que conservar una lista
+                // vacía tampoco evitaría que un futuro corte arranque en -01.)
+                await ReintentarAsync(() => { File.Delete(path); return Task.CompletedTask; });
+            }
+            else
+            {
+                // El resto NO se renumera: los ids son estables.
+                await ReintentarAsync(() =>
+                    EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
+            }
+
+            try { await RegenerarIndiceAsync(Path.Combine(SceneBankPath, "scenes")); }
+            catch { /* derivado regenerable */ }
+        }
+
+        private string RutaEscenas(int tmdbId) =>
+            Path.Combine(SceneBankPath, "scenes", $"{tmdbId}.json");
 
         // Reintentos con espera creciente para errores transitorios de E/S.
         private static async Task ReintentarAsync(Func<Task> operacion, int intentos = 3)
@@ -145,6 +229,10 @@ namespace MyCinema.Services
 
         private static string FormatearTs(TimeSpan t) =>
             $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
+
+        private static List<string> NormalizarTags(IEnumerable<string> tags) =>
+            (tags ?? Enumerable.Empty<string>())
+                .Select(NormalizarTag).Where(t => t.Length > 0).Distinct().ToList();
 
         // "Plano Secuencia" -> "plano-secuencia" (minúsculas, sin acentos, kebab).
         private static string NormalizarTag(string tag)
