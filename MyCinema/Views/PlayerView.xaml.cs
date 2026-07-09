@@ -604,6 +604,7 @@ namespace MyCinema.Views
                             Intensity = dialog.Intensidad,
                             Note = dialog.Nota,
                             IntroCandidate = dialog.CandidataIntro,
+                            LookOverride = dialog.LookOverride,
                         });
                     MostrarToast($"✅ Escena {sceneId} guardada: {FormatearMs(inMs)} → {FormatearMs(outMs)}");
                 }

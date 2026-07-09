@@ -33,6 +33,7 @@ namespace MyCinema
             services.AddTransient<MovieDetailViewModel>();
             services.AddTransient<PlayerViewModel>();
             services.AddTransient<LibraryViewModel>();
+            services.AddTransient<SceneBankViewModel>();
 
 
             services.AddSingleton<Func<Type, ViewModelBase>>(provider =>

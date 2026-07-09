@@ -2,7 +2,7 @@
 using MyCinema.Models;
 using MyCinema.Services;
 using System;
-using System.IO;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -15,6 +15,7 @@ namespace MyCinema.ViewModels
         private readonly IDatabaseService _databaseService;
         private readonly IFileDialogService _fileDialogService;
         private readonly IDialogService _dialogService;
+        private readonly ISceneBankService _sceneBank;
 
         public Movie SelectedMovie => _mainViewModel.SelectedMovie;
 
@@ -46,8 +47,11 @@ namespace MyCinema.ViewModels
         public string UserRatingDisplay => _userRating > 0
             ? $"★ {_userRating:0.#}" : "Sin calificar";
 
-        
+        // Sección "Escenas": las escenas de esta película en el banco.
+        public ObservableCollection<SceneListItem> Scenes { get; } = new();
 
+        private bool _hasScenes;
+        public bool HasScenes { get => _hasScenes; set => SetProperty(ref _hasScenes, value); }
 
         // Comandos
         public RelayCommand PlayMovieCommand { get; }
@@ -55,6 +59,9 @@ namespace MyCinema.ViewModels
         public RelayCommand LinkFileCommand { get; }
         public RelayCommand UnlinkFileCommand { get; }
         public RelayCommand AddToWatchlistCommand { get; }
+        public RelayCommand PlaySceneCommand { get; }
+        public RelayCommand EditSceneCommand { get; }
+        public RelayCommand DeleteSceneCommand { get; }
 
 
         public MovieDetailViewModel(
@@ -62,13 +69,15 @@ namespace MyCinema.ViewModels
             MainViewModel mainViewModel,
             IDatabaseService databaseService,
             IFileDialogService fileDialogService,
-            IDialogService dialogService)
+            IDialogService dialogService,
+            ISceneBankService sceneBank)
         {
             _navigation = navigation;
             _mainViewModel = mainViewModel;
             _databaseService = databaseService;
             _fileDialogService = fileDialogService;
             _dialogService = dialogService;
+            _sceneBank = sceneBank;
 
             GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
 
@@ -88,9 +97,23 @@ namespace MyCinema.ViewModels
 
             AddToWatchlistCommand = new RelayCommand(async o => await ToggleWatchlistAsync());
             _ = LoadWatchlistStateAsync();
+
+            PlaySceneCommand = new RelayCommand(async o => await PlaySceneAsync(o as SceneListItem));
+            EditSceneCommand = new RelayCommand(async o => await EditSceneAsync(o as SceneListItem));
+            DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));
+            _ = LoadScenesAsync();
         }
 
         private async Task PlayMovieAsync()
+        {
+            // Reanuda desde el progreso guardado ("continuar viendo").
+            var savedMovie = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
+            await PlayFromSecondsAsync(savedMovie?.ProgressSeconds ?? 0);
+        }
+
+        // Ruta común de reproducción: valida vínculo y acceso al archivo y
+        // abre el player en el segundo pedido (0 = desde el principio).
+        private async Task PlayFromSecondsAsync(double startAtSeconds)
         {
             await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
             if (!IsFileLinked || string.IsNullOrEmpty(SelectedMovie.VideoUrl))
@@ -101,7 +124,7 @@ namespace MyCinema.ViewModels
 
             // La existencia del archivo se verifica AQUÍ (no al cargar el detalle):
             // en segundo plano, con timeout y despertando la unidad rclone si hace falta.
-            if (!await ArchivoAccesibleAsync(SelectedMovie.VideoUrl))
+            if (!await AccesoArchivos.AccesibleAsync(SelectedMovie.VideoUrl))
             {
                 _dialogService.ShowMessage(
                     "No se pudo acceder al archivo de video.\n" +
@@ -110,16 +133,85 @@ namespace MyCinema.ViewModels
                 return;
             }
 
-            // Cargamos el progreso guardado para esta película
-            var savedMovie = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
-            double startAt = savedMovie?.ProgressSeconds ?? 0;
-
             // Lo dejamos en MainViewModel para que PlayerViewModel lo lea
             _mainViewModel.PlayingMoviePath = SelectedMovie.VideoUrl;
-            _mainViewModel.StartAtSeconds = startAt;
+            _mainViewModel.StartAtSeconds = startAtSeconds;
             _mainViewModel.IsHeaderVisible = false;
 
             _navigation.NavigateTo<PlayerViewModel>();
+        }
+
+        // ── Sección "Escenas" (banco de escenas de CineReel) ─────────────────
+
+        private async Task LoadScenesAsync()
+        {
+            try
+            {
+                var banco = await _sceneBank.GetMovieScenesAsync(SelectedMovie.Id);
+                Scenes.Clear();
+                if (banco != null)
+                    foreach (var s in banco.Scenes)
+                        Scenes.Add(new SceneListItem
+                        {
+                            TmdbId = banco.TmdbId,
+                            MovieTitle = banco.Title,
+                            FilePath = banco.File,
+                            Scene = s,
+                        });
+                HasScenes = Scenes.Count > 0;
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowMessage($"No se pudieron leer las escenas del banco:\n{ex.Message}");
+            }
+        }
+
+        // Reproducir desde el in de la escena (de regalo: bookmarks del player).
+        private async Task PlaySceneAsync(SceneListItem item)
+        {
+            if (item == null) return;
+            if (!TimeSpan.TryParse(item.Scene.In, out var tsIn))
+            {
+                _dialogService.ShowMessage($"Timestamp inválido en la escena {item.Scene.Id}: {item.Scene.In}");
+                return;
+            }
+            await PlayFromSecondsAsync(tsIn.TotalSeconds);
+        }
+
+        private async Task EditSceneAsync(SceneListItem item)
+        {
+            if (item == null) return;
+            try
+            {
+                var edicion = _dialogService.EditScene(item.Scene, await _sceneBank.GetCanonicalTagsAsync());
+                if (edicion == null) return;   // canceló: no se toca nada
+
+                await _sceneBank.UpdateSceneAsync(item.TmdbId, item.Scene.Id, edicion);
+                await LoadScenesAsync();
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowMessage($"No se pudo actualizar la escena:\n{ex.Message}");
+            }
+        }
+
+        private async Task DeleteSceneAsync(SceneListItem item)
+        {
+            if (item == null) return;
+            if (!_dialogService.Confirm(
+                $"¿Eliminar la escena {item.Scene.Id} ({item.Rango})?\n" +
+                "Las demás escenas conservan su id."))
+                return;
+
+            try
+            {
+                await _sceneBank.DeleteSceneAsync(item.TmdbId, item.Scene.Id);
+                await LoadScenesAsync();
+            }
+            catch (Exception ex)
+            {
+                _dialogService.ShowMessage($"No se pudo eliminar la escena:\n{ex.Message}");
+            }
         }
 
         private async Task LoadSavedLinkAsync()
@@ -147,33 +239,6 @@ namespace MyCinema.ViewModels
             _userRating = saved?.UserRating ?? 0;
             OnPropertyChanged(nameof(UserRating));
             OnPropertyChanged(nameof(UserRatingDisplay));
-        }
-
-        // Chequeo de acceso en segundo plano: si la primera consulta falla,
-        // enumera el directorio para despertar el montaje rclone y reintenta.
-        // El timeout evita que un montaje colgado congele la app.
-        private static async Task<bool> ArchivoAccesibleAsync(string path)
-        {
-            try
-            {
-                var chequeo = Task.Run(() =>
-                {
-                    if (File.Exists(path)) return true;
-                    try
-                    {
-                        var dir = Path.GetDirectoryName(path);
-                        if (!string.IsNullOrEmpty(dir))
-                            Directory.EnumerateFiles(dir).FirstOrDefault();
-                    }
-                    catch { /* el directorio tampoco responde; cae al reintento */ }
-                    return File.Exists(path);
-                });
-                return await chequeo.WaitAsync(TimeSpan.FromSeconds(8));
-            }
-            catch (TimeoutException)
-            {
-                return false;
-            }
         }
 
         private async Task OpenFileSelector()

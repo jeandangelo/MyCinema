@@ -1,10 +1,39 @@
-﻿namespace MyCinema.Core
+using System.Collections.Generic;
+using System.Windows;
+using MyCinema.Models;
+using MyCinema.Views;
+
+namespace MyCinema.Core
 {
     public class DialogService : IDialogService
     {
         public void ShowMessage(string message)
         {
-            System.Windows.MessageBox.Show(message);
+            MessageBox.Show(message);
+        }
+
+        public bool Confirm(string message) =>
+            MessageBox.Show(message, "MyCinema", MessageBoxButton.YesNo,
+                MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+        public SceneEdit EditScene(SceneBankScene escena, IEnumerable<string> tagsCanonicos)
+        {
+            var dialog = new SceneMarkerDialog(escena, tagsCanonicos)
+            {
+                Owner = Application.Current.MainWindow,
+            };
+
+            if (dialog.ShowDialog() != true) return null;
+
+            return new SceneEdit
+            {
+                Tags = dialog.TagsSeleccionados,
+                Mood = dialog.Mood,
+                Intensity = dialog.Intensidad,
+                Note = dialog.Nota,
+                IntroCandidate = dialog.CandidataIntro,
+                LookOverride = dialog.LookOverride,
+            };
         }
     }
 }

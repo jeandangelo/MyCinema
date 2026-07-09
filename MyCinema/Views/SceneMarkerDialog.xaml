@@ -64,6 +64,18 @@
                  Style="{StaticResource MaterialDesignFilledTextBox}"
                  Foreground="White" Margin="0,0,0,16"/>
 
+        <!-- look_override del contrato: null = look del tema del reel -->
+        <ComboBox x:Name="CmbLook"
+                  materialDesign:HintAssist.Hint="Look del clip"
+                  Style="{StaticResource MaterialDesignFilledComboBox}"
+                  Foreground="White" Margin="0,0,0,16" SelectedIndex="0">
+            <ComboBoxItem Content="Look del tema (por defecto)" Tag=""/>
+            <ComboBoxItem Content="Sin filtros (none)" Tag="none"/>
+            <ComboBoxItem Content="filmic" Tag="filmic"/>
+            <ComboBoxItem Content="cold" Tag="cold"/>
+            <ComboBoxItem Content="warm" Tag="warm"/>
+        </ComboBox>
+
         <CheckBox x:Name="ChkIntro" Content="Candidata a intro del reel"
                   Foreground="White" Margin="0,0,0,20"/>
 

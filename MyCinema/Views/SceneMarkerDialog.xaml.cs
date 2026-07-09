@@ -1,12 +1,16 @@
+using MyCinema.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace MyCinema.Views
 {
     // Popup ligero del marcador de escenas: se abre al pulsar [O] en el
-    // reproductor. Devuelve tags/mood/intensidad/nota/candidata-a-intro.
+    // reproductor (modo creación) o desde el Panel de Escenas precargado
+    // con los valores actuales (modo edición). Devuelve tags/mood/
+    // intensidad/nota/candidata-a-intro/look.
     public partial class SceneMarkerDialog : Window
     {
         public class TagOption
@@ -30,12 +34,50 @@ namespace MyCinema.Views
         public string Nota => TxtNota.Text;
         public bool CandidataIntro => ChkIntro.IsChecked == true;
 
+        // "" (look del tema) se traduce a null, que es lo que espera el contrato.
+        public string LookOverride =>
+            (CmbLook.SelectedItem as ComboBoxItem)?.Tag is string t && t.Length > 0 ? t : null;
+
+        // Modo creación: recién marcada con [I]/[O], campos vacíos.
         public SceneMarkerDialog(TimeSpan tsIn, TimeSpan tsOut, IEnumerable<string> tagsCanonicos)
         {
             InitializeComponent();
-
-            LblRango.Text = $"{Formatear(tsIn)}  →  {Formatear(tsOut)}";
             _tagOptions = tagsCanonicos.Select(t => new TagOption { Name = t }).ToList();
+            Inicializar($"{Formatear(tsIn)}  →  {Formatear(tsOut)}");
+        }
+
+        // Modo edición: precargado con los valores actuales de la escena.
+        public SceneMarkerDialog(SceneBankScene escena, IEnumerable<string> tagsCanonicos)
+        {
+            InitializeComponent();
+            Title = $"Editar escena {escena.Id}";
+
+            _tagOptions = tagsCanonicos.Select(t => new TagOption
+            {
+                Name = t,
+                IsSelected = escena.Tags.Contains(t),
+            }).ToList();
+
+            // Tags de la escena que ya no están en el vocabulario: al campo
+            // de texto, para que la edición no los pierda en silencio.
+            var canonicos = _tagOptions.Select(t => t.Name).ToHashSet();
+            TxtTagsNuevos.Text = string.Join(", ", escena.Tags.Where(t => !canonicos.Contains(t)));
+
+            TxtMood.Text = escena.Mood ?? "";
+            SliderIntensidad.Value = Math.Clamp(escena.Intensity, 1, 5);
+            TxtNota.Text = escena.Note ?? "";
+            ChkIntro.IsChecked = escena.IntroCandidate;
+
+            foreach (ComboBoxItem item in CmbLook.Items)
+                if ((string)item.Tag == (escena.LookOverride ?? ""))
+                    CmbLook.SelectedItem = item;
+
+            Inicializar($"{escena.In}  →  {escena.Out}");
+        }
+
+        private void Inicializar(string rango)
+        {
+            LblRango.Text = rango;
             TagsControl.ItemsSource = _tagOptions;
 
             // Foco directo al primer campo de texto: llegar tecleando desde

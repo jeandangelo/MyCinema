@@ -39,8 +39,9 @@
                 <Image Source="{Binding SelectedMovie.ImageUrl}" Stretch="UniformToFill"/>
             </Border>
 
-            <!-- Información -->
-            <StackPanel Grid.Column="1" Margin="50,20,0,0">
+            <!-- Información (scrolleable: la sección Escenas puede crecer) -->
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="50,20,0,0">
                 <TextBlock Text="{Binding SelectedMovie.Title}" FontSize="50" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
 
                 <StackPanel Orientation="Horizontal" Margin="0,15">
@@ -129,7 +130,74 @@
 
                 <TextBlock Text="Sinopsis" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
                 <TextBlock Text="{Binding SelectedMovie.Overview}" Foreground="#DDD" FontSize="16" TextWrapping="Wrap" MaxWidth="700"/>
+
+                <!-- Escenas marcadas en el banco (contrato con CineReel) -->
+                <StackPanel Visibility="{Binding HasScenes, Converter={StaticResource BoolToVis}}"
+                            Margin="0,30,0,0" MaxWidth="700" HorizontalAlignment="Left">
+                    <TextBlock Text="Escenas" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                    <ItemsControl ItemsSource="{Binding Scenes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#1A1A1A" CornerRadius="6" Padding="14,10" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel Grid.Column="0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Rango}" Foreground="#BBB" FontFamily="Consolas"/>
+                                                <TextBlock Text="{Binding IntensidadDisplay}" Foreground="#BBB" Margin="14,0,0,0"/>
+                                                <TextBlock Text="{Binding MoodDisplay}" Foreground="#E50914"
+                                                           FontStyle="Italic" Margin="14,0,0,0"/>
+                                                <Border Background="#33FF9800" CornerRadius="3" Padding="6,1"
+                                                        Margin="10,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding SinEtiquetar, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="SIN ETIQUETAR" Foreground="#FF9800"
+                                                               FontSize="11" FontWeight="Bold"/>
+                                                </Border>
+                                                <Border Background="#3300E054" CornerRadius="3" Padding="6,1"
+                                                        Margin="6,0,0,0" VerticalAlignment="Center"
+                                                        Visibility="{Binding EsIntro, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Text="INTRO" Foreground="#00E054"
+                                                               FontSize="11" FontWeight="Bold"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding TagsDisplay}" Foreground="#888" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding NotaDisplay}" Foreground="#666"
+                                                       FontStyle="Italic" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Command="{Binding DataContext.PlaySceneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignIconButton}"
+                                                    ToolTip="Reproducir desde el inicio de la escena">
+                                                <materialDesign:PackIcon Kind="Play" Foreground="#E50914" Width="22" Height="22"/>
+                                            </Button>
+                                            <Button Command="{Binding DataContext.EditSceneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignIconButton}"
+                                                    ToolTip="Editar tags y metadata">
+                                                <materialDesign:PackIcon Kind="Pencil" Foreground="White" Width="20" Height="20"/>
+                                            </Button>
+                                            <Button Command="{Binding DataContext.DeleteSceneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource MaterialDesignIconButton}"
+                                                    ToolTip="Eliminar escena">
+                                                <materialDesign:PackIcon Kind="TrashCanOutline" Foreground="#888" Width="20" Height="20"/>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 
