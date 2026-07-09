@@ -9,6 +9,11 @@
   </PropertyGroup>
  
   <ItemGroup>
+    <!-- Config local con la API key (gitignored): viaja junto al exe. -->
+    <None Update="appsettings.local.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="LibVLCSharp.WPF" Version="3.9.7.1" />
     <PackageReference Include="MaterialDesignThemes" Version="5.3.0" />

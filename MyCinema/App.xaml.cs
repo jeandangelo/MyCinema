@@ -96,6 +96,17 @@ namespace MyCinema
             base.OnStartup(e);
             ConfigurarManejoDeCrashes();
 
+            // La API key de TMDB se valida ANTES de levantar la UI: sin ella
+            // media app no funciona y es mejor un error claro con los pasos.
+            var errorConfig = AppConfig.Cargar();
+            if (errorConfig != null)
+            {
+                MessageBox.Show(errorConfig, "MyCinema — configuración",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                Shutdown();
+                return;
+            }
+
             var mainViewModel = _serviceProvider.GetRequiredService<MainViewModel>();
             mainViewModel.IsHeaderVisible = false;
             mainViewModel.Navigation.NavigateTo<ProfileSelectionViewModel>();

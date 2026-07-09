@@ -8,7 +8,9 @@ namespace MyCinema.Services
 {
     public class MovieService : IMovieService
     {
-        private const string ApiKey = "d0bfd79096ec04eac223bf879137b38d";
+        // La key vive en appsettings.local.json (App.OnStartup valida que
+        // exista antes de llegar acá); jamás hardcodeada en el código.
+        private static string ApiKey => Core.AppConfig.TmdbApiKey;
         private const string BaseUrl = "https://api.themoviedb.org/3";
         private readonly HttpClient _httpClient;
         private readonly JsonSerializerOptions _options;
