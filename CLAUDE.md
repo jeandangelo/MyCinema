@@ -18,28 +18,30 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   `ILocalLibraryService`, `IFileDialogService`, `IDialogService`, `ISessionService`.
 - Player: `PlayerView.xaml(.cs)` maneja LibVLC directamente (code-behind por
   el "airspace" del HwndHost; los controles van en un Popup). Guarda progreso
-  y marca como vista al cerrar (umbral 90%).
-- **Ya existe** `Models/SceneMarker` (TmdbId, TimestampSeconds, Label, Tag) y
-  `AddSceneMarkerAsync`/`GetSceneMarkersAsync` en `DatabaseService`. Son la
-  base del marcador de escenas; hay que evolucionarlos (ver Roadmap).
+  y marca como vista al cerrar (umbral 90%; al final natural usa `_lastTimeMs`
+  porque VLC reporta Time=-1 en Ended). Hotkeys: `I`/`O` marcan escena,
+  `S` cicla subtítulos. Subtítulos externos (.srt/.ass/.ssa/.sub/.vtt junto
+  al archivo) se autodetectan en el calentamiento y se cargan vía AddSlave.
+  REGLAS duras del player: los handlers de VLC usan BeginInvoke (nunca
+  bloquear hilos nativos) y verifican `_isCerrando`; el dispose va en hilo
+  de fondo tras desuscribir eventos; `Mouse.OverrideCursor` y el
+  auto-ocultado SOLO se tocan desde `CambiarEstadoCursor`.
+- Crashes no manejados quedan en `%LOCALAPPDATA%\MyCinema\logs\crash.log`
+  (Dispatcher/AppDomain/Tasks; los crashes nativos de libvlc no pasan por ahí).
 
-## Roadmap de integración con CineReel (Fase 2)
-1. **Evolucionar SceneMarker → Scene**: agregar InSeconds/OutSeconds (in/out),
-   Tags (lista), Mood, Intensity (1-5), Note, IntroCandidate, LookOverride.
-   Migración SQLite: tabla nueva `Scene` o columnas nuevas (sqlite-net-pcl
-   agrega columnas automáticamente con CreateTableAsync).
-2. **Hotkeys en PlayerView**: `I` = marcar in, `O` = marcar out (usar
-   `_mediaPlayer.Time`), al completar el par abrir un diálogo ligero
-   (tags con autocomplete desde tags.json, mood, intensidad, nota,
-   checkbox intro). Guardar vía IDatabaseService.
-3. **SceneBankExporter (nuevo servicio)**: escribe/actualiza
-   `scene_bank/scenes/<tmdb_id>.json` y regenera `movies.json` según SCHEMA.md.
-   Escritura atómica (escribir `.tmp` + rename). Ruta del scene_bank en
-   configuración, no hardcodeada. Exportar al guardar escena y al marcar vista.
-4. **Panel "Escenas" en MovieDetailView**: lista de escenas de la película con
-   botón que abre el player en ese timestamp (reutilizar StartAtSeconds).
-5. `watched_at`: al marcar como vista, persistir la fecha (ya existe WatchEntry)
-   y exportarla en el JSON.
+## Integración con CineReel (Fase 2 — COMPLETADA jul-2026)
+- `SceneBankService` (ISceneBankService): CRUD completo del banco según
+  SCHEMA.md — AddScene devuelve el id, GetMovieScenes/GetAllMoviesWithScenes,
+  UpdateScene (solo enriquecimiento; jamás in/out ni ids), DeleteScene (sin
+  renumerar; sin escenas se borra el JSON). Escritura atómica + reintentos,
+  movies.json y tags.json se regeneran tras cada escritura. Constructor con
+  ruta para tests.
+- El corte está desacoplado del etiquetado: [O] guarda al instante con tags
+  vacíos; el diálogo es enriquecimiento opcional (modo edición precargado).
+- Panel de Escenas: sección en MovieDetail + vista global "Banco de escenas"
+  (filtro por tag y bandeja "sin etiquetar").
+- tags.json es v2 (grupos funcion/contenido/estetica); migración automática
+  desde v1 al leer. Ver SCHEMA.md en el repo CineReel (fuente de verdad).
 
 ## Deudas conocidas
 - 🚨 **API key de TMDB hardcodeada en `Services/MovieService.cs`** y presente en
