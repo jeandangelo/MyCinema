@@ -2,6 +2,7 @@
 using MyCinema.ViewModels;
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -35,6 +36,10 @@ namespace MyCinema.Views
         // Marcador de escenas ([I] = in, [O] = out + popup).
         private long _sceneInMs = -1;
         private DispatcherTimer _toastTimer;
+
+        // Subtítulos externos (archivos junto a la película).
+        private string[] _subtitulosExternos = Array.Empty<string>();
+        private bool _subtitulosAgregados;
 
         // ── Autoridad única del cursor ────────────────────────────────────────
         // Mouse.OverrideCursor es GLOBAL a la aplicación y el _activityTimer
@@ -101,6 +106,7 @@ namespace MyCinema.Views
             _mediaPlayer.LengthChanged += MediaPlayer_LengthChanged;
             _mediaPlayer.Buffering += MediaPlayer_Buffering;
             _mediaPlayer.EndReached += MediaPlayer_EndReached;
+            _mediaPlayer.Playing += MediaPlayer_Playing;
 
             this.Loaded += PlayerView_Loaded;
             this.Unloaded += PlayerView_Unloaded;
@@ -177,6 +183,7 @@ namespace MyCinema.Views
 
             LoadingOverlay.Visibility = Visibility.Visible;
             bool listo;
+            string[] subtitulos = Array.Empty<string>();
             try
             {
                 listo = await System.Threading.Tasks.Task.Run(() =>
@@ -189,12 +196,19 @@ namespace MyCinema.Views
                         int total = 0, n;
                         while (total < buf.Length && (n = fs.Read(buf, total, buf.Length - total)) > 0)
                             total += n;
-                        return total > 0;
+                        if (total == 0) return false;
+
+                        // Con el montaje ya despierto, buscamos subtítulos
+                        // externos junto a la película (mismo hilo de fondo:
+                        // enumerar el directorio en rclone puede tardar).
+                        subtitulos = BuscarSubtitulos(movieUrl.Trim());
+                        return true;
                     }
                     catch { return false; }
                 }).WaitAsync(TimeSpan.FromSeconds(25));
             }
             catch (TimeoutException) { listo = false; }
+            _subtitulosExternos = subtitulos;
 
             if (_isCerrando) return;
 
@@ -242,6 +256,10 @@ namespace MyCinema.Views
 
                 _mediaPlayer.Media = media;
                 media.Dispose();
+
+                // Cada carga de media (inicio o recuperación) vuelve a
+                // necesitar sus subtítulos externos.
+                _subtitulosAgregados = false;
 
                 _mediaPlayer.Play();
                 _expectedPlaying = true;
@@ -449,6 +467,7 @@ namespace MyCinema.Views
                 mp.LengthChanged -= MediaPlayer_LengthChanged;
                 mp.Buffering -= MediaPlayer_Buffering;
                 mp.EndReached -= MediaPlayer_EndReached;
+                mp.Playing -= MediaPlayer_Playing;
             }
             VlcVideoView.MediaPlayer = null;
 
@@ -551,9 +570,129 @@ namespace MyCinema.Views
                     MarcarOut();
                     e.Handled = true;
                     break;
+                case Key.S:
+                    CiclarSubtitulos();
+                    e.Handled = true;
+                    break;
             }
 
             UserControl_MouseMove(sender, null);
+        }
+
+        // ── Subtítulos externos ──────────────────────────────────────────────
+
+        private static readonly string[] ExtensionesSubtitulo =
+            { ".srt", ".ass", ".ssa", ".sub", ".vtt" };
+
+        // Archivos de subtítulo junto a la película: mismo nombre base, con
+        // sufijos permitidos ("Pelicula.srt", "Pelicula.es.srt", ...).
+        private static string[] BuscarSubtitulos(string moviePath)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(moviePath);
+                var nombreBase = Path.GetFileNameWithoutExtension(moviePath);
+                if (string.IsNullOrEmpty(dir) || string.IsNullOrEmpty(nombreBase))
+                    return Array.Empty<string>();
+
+                return Directory.EnumerateFiles(dir)
+                    .Where(f => ExtensionesSubtitulo.Contains(Path.GetExtension(f).ToLowerInvariant())
+                             && Path.GetFileNameWithoutExtension(f)
+                                    .StartsWith(nombreBase, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(f => f)
+                    .ToArray();
+            }
+            catch { return Array.Empty<string>(); }
+        }
+
+        // VLC ya está reproduciendo: es el momento seguro para AddSlave.
+        private void MediaPlayer_Playing(object sender, EventArgs e)
+        {
+            if (_isCerrando || _subtitulosAgregados) return;
+            _subtitulosAgregados = true;
+            Dispatcher.BeginInvoke(new Action(AgregarSubtitulosExternos));
+        }
+
+        private void AgregarSubtitulosExternos()
+        {
+            if (_isCerrando || _mediaPlayer == null || _subtitulosExternos.Length == 0) return;
+
+            bool primero = true;
+            int cargados = 0;
+            foreach (var sub in _subtitulosExternos)
+            {
+                try
+                {
+                    // El primero queda seleccionado: si el usuario bajó el
+                    // subtítulo aparte es porque quiere verlo.
+                    if (_mediaPlayer.AddSlave(MediaSlaveType.Subtitle,
+                            new Uri(sub).AbsoluteUri, primero))
+                    {
+                        cargados++;
+                        primero = false;
+                    }
+                }
+                catch { /* un subtítulo inválido no debe romper la reproducción */ }
+            }
+
+            if (cargados > 0)
+                MostrarToast($"💬 {cargados} subtítulo(s) externo(s) cargado(s) — [S] cambia de pista");
+        }
+
+        // Menú de pistas de subtítulos (incluye las internas del MKV y "Deshabilitar").
+        private void BtnSubtitulos_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mediaPlayer == null) return;
+
+            var menu = new ContextMenu();
+            var pistas = _mediaPlayer.SpuDescription;
+
+            if (pistas == null || pistas.Length == 0)
+            {
+                menu.Items.Add(new MenuItem { Header = "Sin subtítulos disponibles", IsEnabled = false });
+            }
+            else
+            {
+                int actual = _mediaPlayer.Spu;
+                foreach (var pista in pistas)
+                {
+                    int id = pista.Id;
+                    var item = new MenuItem
+                    {
+                        Header = string.IsNullOrEmpty(pista.Name) ? $"Pista {id}" : pista.Name,
+                        IsCheckable = true,
+                        IsChecked = id == actual,
+                    };
+                    item.Click += (s2, e2) =>
+                    {
+                        _mediaPlayer?.SetSpu(id);
+                        MostrarToast($"💬 Subtítulos: {(id == -1 ? "desactivados" : pista.Name)}");
+                    };
+                    menu.Items.Add(item);
+                }
+            }
+
+            menu.PlacementTarget = sender as UIElement;
+            menu.IsOpen = true;
+            UserControl_MouseMove(sender, null);   // no auto-ocultar con el menú abierto
+        }
+
+        // [S]: cicla entre las pistas disponibles (incluida "Deshabilitar").
+        private void CiclarSubtitulos()
+        {
+            if (_mediaPlayer == null) return;
+            var pistas = _mediaPlayer.SpuDescription;
+            if (pistas == null || pistas.Length == 0)
+            {
+                MostrarToast("Sin subtítulos disponibles");
+                return;
+            }
+
+            int actual = _mediaPlayer.Spu;
+            int idx = Array.FindIndex(pistas, p => p.Id == actual);
+            var siguiente = pistas[(idx + 1) % pistas.Length];
+            _mediaPlayer.SetSpu(siguiente.Id);
+            MostrarToast($"💬 Subtítulos: {(siguiente.Id == -1 ? "desactivados" : siguiente.Name)}");
         }
 
         // ── Marcador de escenas ──────────────────────────────────────────────

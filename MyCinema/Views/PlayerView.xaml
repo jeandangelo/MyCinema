@@ -65,8 +65,14 @@
                         <Grid>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                                 <materialDesign:PackIcon Kind="VolumeHigh" Foreground="White" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                                <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="100" Value="80" 
+                                <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="100" Value="80"
                                         ValueChanged="VolumeSlider_ValueChanged" VerticalAlignment="Center"/>
+                                <Button Click="BtnSubtitulos_Click"
+                                        Style="{StaticResource MaterialDesignIconButton}"
+                                        Margin="15,0,0,0" VerticalAlignment="Center"
+                                        ToolTip="Subtítulos — [S] cambia de pista">
+                                    <materialDesign:PackIcon Kind="ClosedCaption" Foreground="White" Width="28" Height="28"/>
+                                </Button>
                             </StackPanel>
 
                             <Button x:Name="BtnPlayPause" Click="BtnPlayPause_Click"
