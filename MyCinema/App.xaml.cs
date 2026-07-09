@@ -4,6 +4,7 @@ using MyCinema.Services;
 using MyCinema.ViewModels;
 using MyCinema.Views;
 using System;
+using System.IO;
 using System.Windows;
 
 namespace MyCinema
@@ -46,9 +47,54 @@ namespace MyCinema
         // de la app (usado en PlayerView para guardar progreso sin pasar por el command).
         public T GetService<T>() => _serviceProvider.GetRequiredService<T>();
 
+        // ── Registro de crashes ───────────────────────────────────────────────
+        // La reproducción sobre la unidad rclone falla de formas difíciles de
+        // reproducir; sin log, cada crash es irrecuperable para el diagnóstico.
+        // Todo lo no manejado queda en %LOCALAPPDATA%\MyCinema\logs\crash.log.
+        // (Los crashes NATIVOS de libvlc no pasan por aquí; esto cubre el
+        // lado .NET, que es donde vive el manejo del player.)
+
+        public static void RegistrarCrash(string origen, Exception ex)
+        {
+            try
+            {
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "MyCinema", "logs");
+                Directory.CreateDirectory(dir);
+                File.AppendAllText(Path.Combine(dir, "crash.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {origen}: {ex}\n\n");
+            }
+            catch { /* el log nunca debe tirar la app */ }
+        }
+
+        private void ConfigurarManejoDeCrashes()
+        {
+            DispatcherUnhandledException += (s, args) =>
+            {
+                RegistrarCrash("Dispatcher", args.Exception);
+                MessageBox.Show(
+                    "Ocurrió un error inesperado (quedó registrado en logs\\crash.log):\n\n" +
+                    args.Exception.Message,
+                    "MyCinema", MessageBoxButton.OK, MessageBoxImage.Warning);
+                args.Handled = true;   // la app sigue viva en vez de morir en silencio
+            };
+
+            AppDomain.CurrentDomain.UnhandledException += (s, args) =>
+                RegistrarCrash("AppDomain", args.ExceptionObject as Exception
+                    ?? new Exception(args.ExceptionObject?.ToString() ?? "desconocido"));
+
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, args) =>
+            {
+                RegistrarCrash("Task", args.Exception);
+                args.SetObserved();
+            };
+        }
+
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            ConfigurarManejoDeCrashes();
 
             var mainViewModel = _serviceProvider.GetRequiredService<MainViewModel>();
             mainViewModel.IsHeaderVisible = false;

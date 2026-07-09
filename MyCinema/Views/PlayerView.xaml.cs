@@ -161,6 +161,8 @@ namespace MyCinema.Views
         // archivo que aún no servía datos y se quedaba en negro para siempre.
         private async void PrepararYReproducir(string movieUrl)
         {
+            if (_mediaPlayer == null || _isCerrando) return;
+
             // El VideoView engancha su ventana nativa AL CARGARSE; si en ese
             // momento no tiene MediaPlayer, LibVLC aborta el attach ("No
             // MediaPlayer is set, aborting...") y el video queda negro para
@@ -212,6 +214,10 @@ namespace MyCinema.Views
 
         private void IniciarReproduccion(string movieUrl)
         {
+            // El calentamiento/recuperación pudo tardar más que la vida de la
+            // vista: con el player ya desmontado no hay nada que iniciar.
+            if (_mediaPlayer == null || _isCerrando) return;
+
             try
             {
                 // Idempotente: normalmente ya lo asignó PrepararYReproducir
@@ -278,7 +284,9 @@ namespace MyCinema.Views
             long t = Math.Max(0, _lastTimeMs - 3000);
             LoadingOverlay.Visibility = Visibility.Visible;
 
-            await System.Threading.Tasks.Task.Run(() => _mediaPlayer.Stop());
+            var mp = _mediaPlayer;
+            await System.Threading.Tasks.Task.Run(() => mp?.Stop());
+            if (_isCerrando || _mediaPlayer == null) { _recuperando = false; return; }
 
             _totalLengthMs = 0;
             _seekApplied = false;
@@ -319,13 +327,19 @@ namespace MyCinema.Views
 
         // ── VLC eventos ──────────────────────────────────────────────────────
 
+        // REGLA de todos los handlers de VLC: llegan por hilos nativos de
+        // libvlc. Jamás bloquearlos (BeginInvoke, nunca Invoke: un Invoke
+        // esperando al hilo de UI mientras la UI desmonta el player era un
+        // deadlock esporádico) y jamás tocar un player ya en cierre.
+
         private void MediaPlayer_LengthChanged(object sender, MediaPlayerLengthChangedEventArgs e)
         {
-            if (e.Length <= 0 || e.Length <= _totalLengthMs) return;
+            if (_isCerrando || e.Length <= 0 || e.Length <= _totalLengthMs) return;
             _totalLengthMs = e.Length;
 
-            Dispatcher.Invoke(() =>
+            Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (_isCerrando) return;
                 LblTotalTime.Text = TimeSpan.FromMilliseconds(_totalLengthMs).ToString(@"hh\:mm\:ss");
 
                 if (!_seekApplied && _pendingSeekMs > 0 && _pendingSeekMs < _totalLengthMs)
@@ -333,22 +347,27 @@ namespace MyCinema.Views
                     _seekApplied = true;
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
-                        _mediaPlayer.Time = _pendingSeekMs;
+                        if (!_isCerrando && _mediaPlayer != null)
+                            _mediaPlayer.Time = _pendingSeekMs;
                     }), DispatcherPriority.Background);
                 }
-            });
+            }));
         }
 
         private void MediaPlayer_Buffering(object sender, MediaPlayerBufferingEventArgs e)
         {
-            Dispatcher.Invoke(() =>
+            if (_isCerrando) return;
+            Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (_isCerrando) return;
                 LoadingOverlay.Visibility = e.Cache < 100 ? Visibility.Visible : Visibility.Collapsed;
-            });
+            }));
         }
 
         private void MediaPlayer_EndReached(object sender, EventArgs e)
         {
+            if (_isCerrando) return;
+
             // VLC también dispara EndReached cuando la unidad rclone corta el
             // stream a mitad de película (cree que el archivo terminó). Solo
             // es un final real si estábamos a <15s del largo total; si no,
@@ -370,8 +389,11 @@ namespace MyCinema.Views
 
         private void MediaPlayer_EncounteredError(object sender, EventArgs e)
         {
-            Dispatcher.Invoke(() =>
+            if (_isCerrando) return;
+            Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (_isCerrando) return;
+
                 // Primer error en un minuto: casi siempre es un corte de la
                 // unidad rclone → intento de recuperación silenciosa. Si se
                 // repite enseguida, el archivo/formato es el problema real.
@@ -386,14 +408,17 @@ namespace MyCinema.Views
                     "VLC no pudo reproducir el video.\nVerifica que el archivo no esté dañado y el formato sea compatible (mp4, mkv, avi).",
                     "Error de Reproducción", MessageBoxButton.OK, MessageBoxImage.Error);
                 CerrarReproductor();
-            });
+            }));
         }
 
         private void PlayerView_Unloaded(object sender, RoutedEventArgs e)
         {
+            // A partir de aquí ningún callback de VLC debe tocar la vista.
+            _isCerrando = true;
+            _expectedPlaying = false;
+
             _uiSyncTimer?.Stop();
             _seekTimer?.Stop();
-            _expectedPlaying = false;
 
             // Si el player se descarga con el cursor oculto, sin esto el resto
             // de la app quedaba sin cursor (el override es global).
@@ -408,14 +433,40 @@ namespace MyCinema.Views
                 _parentWindow.Deactivated -= ParentWindow_Deactivated;
             }
 
-            _mediaPlayer?.Stop();
-            _mediaPlayer?.Dispose();
-            _libVLC?.Dispose();
+            // Desmontaje seguro del player: desuscribir ANTES de disponer y
+            // disponer FUERA del hilo de UI. Dispose aquí mismo, con VLC aún
+            // disparando eventos hacia este hilo, era un deadlock /
+            // AccessViolation esporádico (los crashes "de la nada" al cerrar
+            // o cambiar de película).
+            var mp = _mediaPlayer;
+            var lib = _libVLC;
+            _mediaPlayer = null;
+            _libVLC = null;
+
+            if (mp != null)
+            {
+                mp.EncounteredError -= MediaPlayer_EncounteredError;
+                mp.LengthChanged -= MediaPlayer_LengthChanged;
+                mp.Buffering -= MediaPlayer_Buffering;
+                mp.EndReached -= MediaPlayer_EndReached;
+            }
+            VlcVideoView.MediaPlayer = null;
+
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                try
+                {
+                    mp?.Stop();
+                    mp?.Dispose();
+                    lib?.Dispose();
+                }
+                catch (Exception ex) { App.RegistrarCrash("PlayerView.Desmontaje", ex); }
+            });
         }
 
         private void UiSyncTimer_Tick(object sender, EventArgs e)
         {
-            if (_mediaPlayer == null) return;
+            if (_mediaPlayer == null || _isCerrando) return;
 
             long timeMs = _mediaPlayer.Time;
 
@@ -782,7 +833,8 @@ namespace MyCinema.Views
                 ? _mediaPlayer.Time / 1000.0
                 : 0;
 
-            await System.Threading.Tasks.Task.Run(() => _mediaPlayer?.Stop());
+            var mp = _mediaPlayer;
+            await System.Threading.Tasks.Task.Run(() => mp?.Stop());
 
             var window = Window.GetWindow(this);
             if (window?.DataContext is MyCinema.ViewModels.MainViewModel mainVm)
