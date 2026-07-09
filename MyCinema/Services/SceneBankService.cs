@@ -30,9 +30,15 @@ namespace MyCinema.Services
 
         public string SceneBankPath { get; }
 
-        public SceneBankService()
+        public SceneBankService() : this(null) { }
+
+        // Testabilidad: permite apuntar a un banco alternativo (arnés de
+        // verificación). Con null usa la ruta configurada en settings.json.
+        public SceneBankService(string rutaBanco)
         {
-            SceneBankPath = CargarRutaConfigurada();
+            SceneBankPath = string.IsNullOrWhiteSpace(rutaBanco)
+                ? CargarRutaConfigurada()
+                : rutaBanco;
         }
 
         // settings.json de la app: { "scene_bank": "X:\\CineReel\\scene_bank" }.
