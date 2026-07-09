@@ -29,6 +29,7 @@ namespace MyCinema.ViewModels
 
         public RelayCommand SelectMovieCommand { get; }
         public RelayCommand AddToMyListCommand { get; }
+        public RelayCommand RemoveFromContinueWatchingCommand { get; }
 
         public HomeViewModel(
             IMovieService movieService,
@@ -45,6 +46,7 @@ namespace MyCinema.ViewModels
 
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
             AddToMyListCommand = new RelayCommand(async o => await ToggleWatchlistAsync(o as Movie));
+            RemoveFromContinueWatchingCommand = new RelayCommand(async o => await RemoveFromContinueWatchingAsync(o as Movie));
 
             _ = InitializeAsync();
         }
@@ -77,6 +79,15 @@ namespace MyCinema.ViewModels
             if (movie == null) return;
             _mainViewModel.SelectedMovie = movie;
             _navigation.NavigateTo<MovieDetailViewModel>();
+        }
+
+        // Quitar de "Continuar viendo" = resetear el progreso guardado.
+        // No toca IsWatched ni el rating: solo saca la película de la fila.
+        private async Task RemoveFromContinueWatchingAsync(Movie movie)
+        {
+            if (movie == null) return;
+            await _databaseService.SaveProgressAsync(movie.Id, 0);
+            await LoadContinueWatchingAsync();
         }
 
         private async Task ToggleWatchlistAsync(Movie movie)

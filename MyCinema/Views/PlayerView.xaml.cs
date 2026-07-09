@@ -829,9 +829,12 @@ namespace MyCinema.Views
             _seekTimer?.Stop();
             CambiarEstadoCursor(EstadoCursor.Liberado);
 
-            double currentSeconds = (_mediaPlayer != null && _mediaPlayer.Time > 0)
-                ? _mediaPlayer.Time / 1000.0
-                : 0;
+            // En estado Ended/Error VLC reporta Time = -1: sin el fallback a
+            // _lastTimeMs, el final natural de la película calculaba 0 s, no
+            // se marcaba como vista y quedaba clavada en "Continuar viendo".
+            long timeMs = _mediaPlayer?.Time ?? -1;
+            if (timeMs <= 0) timeMs = _lastTimeMs;
+            double currentSeconds = timeMs > 0 ? timeMs / 1000.0 : 0;
 
             var mp = _mediaPlayer;
             await System.Threading.Tasks.Task.Run(() => mp?.Stop());

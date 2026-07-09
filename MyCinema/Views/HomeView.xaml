@@ -171,9 +171,21 @@
                                         <Button Style="{StaticResource MovieCard}"
                                                 Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}" Width="160" Height="240" Margin="0,24,20,24">
-                                            <Border CornerRadius="4" ClipToBounds="True">
-                                                <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
-                                            </Border>
+                                            <Grid>
+                                                <Border CornerRadius="4" ClipToBounds="True">
+                                                    <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                                </Border>
+                                                <!-- Quitar de la fila sin abrir el detalle -->
+                                                <Button Command="{Binding DataContext.RemoveFromContinueWatchingCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Width="28" Height="28" Padding="0"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                        Margin="0,6,6,0"
+                                                        Background="#AA000000" BorderThickness="0"
+                                                        ToolTip="Quitar de Continuar viendo">
+                                                    <materialDesign:PackIcon Kind="Close" Foreground="White" Width="16" Height="16"/>
+                                                </Button>
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
