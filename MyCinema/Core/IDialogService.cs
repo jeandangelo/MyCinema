@@ -14,6 +14,6 @@ namespace MyCinema.Core
 
         // Abre SceneMarkerDialog en modo edición, precargado con los valores
         // actuales. Devuelve los campos editados, o null si el usuario cancela.
-        SceneEdit EditScene(SceneBankScene escena, IEnumerable<string> tagsCanonicos);
+        SceneEdit EditScene(SceneBankScene escena, Dictionary<string, List<string>> gruposDeTags);
     }
 }

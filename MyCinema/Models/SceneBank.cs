@@ -57,11 +57,21 @@ namespace MyCinema.Models
         [JsonPropertyName("file")] public string File { get; set; }
     }
 
-    // tags.json — vocabulario canónico compartido.
+    // tags.json — vocabulario canónico compartido, agrupado desde
+    // schema_version 2 (funcion / contenido / estetica). Los grupos son
+    // información real: reducen la fricción de categorizar. Los tags dentro
+    // de las escenas siguen siendo una lista plana; solo cambia el vocabulario.
     public class TagsFile
     {
-        [JsonPropertyName("schema_version")] public int SchemaVersion { get; set; } = 1;
-        [JsonPropertyName("tags")] public List<string> Tags { get; set; } = new();
+        [JsonPropertyName("schema_version")] public int SchemaVersion { get; set; } = 2;
+
+        [JsonPropertyName("groups")]
+        public Dictionary<string, List<string>> Groups { get; set; } = new();
+
+        // Solo para LEER archivos v1 (lista plana) y migrarlos; nunca se escribe.
+        [JsonPropertyName("tags")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<string> TagsV1 { get; set; }
     }
 
     // Campos editables de una escena existente (Panel de Escenas / diálogo

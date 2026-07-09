@@ -19,7 +19,15 @@ namespace MyCinema.Views
             public bool IsSelected { get; set; }
         }
 
-        private readonly List<TagOption> _tagOptions;
+        // Sección del selector: un grupo del vocabulario (tags.json v2).
+        public class TagGroup
+        {
+            public string Titulo { get; set; }
+            public List<TagOption> Tags { get; set; }
+        }
+
+        private readonly List<TagGroup> _grupos;
+        private readonly List<TagOption> _tagOptions;   // aplanado, para TagsSeleccionados
 
         public List<string> TagsSeleccionados =>
             _tagOptions.Where(t => t.IsSelected).Select(t => t.Name)
@@ -39,24 +47,24 @@ namespace MyCinema.Views
             (CmbLook.SelectedItem as ComboBoxItem)?.Tag is string t && t.Length > 0 ? t : null;
 
         // Modo creación: recién marcada con [I]/[O], campos vacíos.
-        public SceneMarkerDialog(TimeSpan tsIn, TimeSpan tsOut, IEnumerable<string> tagsCanonicos)
+        public SceneMarkerDialog(TimeSpan tsIn, TimeSpan tsOut,
+            IReadOnlyDictionary<string, List<string>> gruposDeTags)
         {
             InitializeComponent();
-            _tagOptions = tagsCanonicos.Select(t => new TagOption { Name = t }).ToList();
+            _grupos = ConstruirGrupos(gruposDeTags, seleccionados: null);
+            _tagOptions = _grupos.SelectMany(g => g.Tags).ToList();
             Inicializar($"{Formatear(tsIn)}  →  {Formatear(tsOut)}");
         }
 
         // Modo edición: precargado con los valores actuales de la escena.
-        public SceneMarkerDialog(SceneBankScene escena, IEnumerable<string> tagsCanonicos)
+        public SceneMarkerDialog(SceneBankScene escena,
+            IReadOnlyDictionary<string, List<string>> gruposDeTags)
         {
             InitializeComponent();
             Title = $"Editar escena {escena.Id}";
 
-            _tagOptions = tagsCanonicos.Select(t => new TagOption
-            {
-                Name = t,
-                IsSelected = escena.Tags.Contains(t),
-            }).ToList();
+            _grupos = ConstruirGrupos(gruposDeTags, escena.Tags);
+            _tagOptions = _grupos.SelectMany(g => g.Tags).ToList();
 
             // Tags de la escena que ya no están en el vocabulario: al campo
             // de texto, para que la edición no los pierda en silencio.
@@ -75,10 +83,30 @@ namespace MyCinema.Views
             Inicializar($"{escena.In}  →  {escena.Out}");
         }
 
+        private static List<TagGroup> ConstruirGrupos(
+            IReadOnlyDictionary<string, List<string>> grupos, ICollection<string> seleccionados)
+            => grupos.Select(g => new TagGroup
+            {
+                Titulo = TituloGrupo(g.Key),
+                Tags = g.Value.Select(t => new TagOption
+                {
+                    Name = t,
+                    IsSelected = seleccionados?.Contains(t) == true,
+                }).ToList(),
+            }).ToList();
+
+        private static string TituloGrupo(string clave) => clave switch
+        {
+            "funcion" => "Función",
+            "contenido" => "Contenido",
+            "estetica" => "Estética",
+            _ => char.ToUpperInvariant(clave[0]) + clave[1..],
+        };
+
         private void Inicializar(string rango)
         {
             LblRango.Text = rango;
-            TagsControl.ItemsSource = _tagOptions;
+            TagsControl.ItemsSource = _grupos;
 
             // Foco directo al primer campo de texto: llegar tecleando desde
             // el reproductor no debe requerir un clic extra.

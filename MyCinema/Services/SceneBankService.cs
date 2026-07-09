@@ -66,7 +66,13 @@ namespace MyCinema.Services
         public async Task<List<string>> GetCanonicalTagsAsync()
         {
             var tagsFile = await LeerTagsAsync();
-            return tagsFile.Tags;
+            return tagsFile.Groups.SelectMany(g => g.Value).Distinct().ToList();
+        }
+
+        public async Task<Dictionary<string, List<string>>> GetTagGroupsAsync()
+        {
+            var tagsFile = await LeerTagsAsync();
+            return tagsFile.Groups;
         }
 
         public async Task<string> AddSceneAsync(SceneDraft draft)
@@ -249,6 +255,43 @@ namespace MyCinema.Services
                 .Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
         }
 
+        // ── Vocabulario de tags (tags.json, schema_version 2) ────────────────
+
+        // Grupos canónicos del contrato. "terror" NO está: es género de
+        // película, no tag de escena (lo cubrirá `cinereel enrich`, Fase 2.5).
+        private static readonly Dictionary<string, string[]> GruposCanonicos = new()
+        {
+            ["funcion"] = new[] { "apertura", "final", "monologo", "plano-secuencia" },
+            ["contenido"] = new[] { "violenta", "romance", "iconica" },
+            ["estetica"] = new[] { "estetica", "nostalgico", "inspirador", "halloween" },
+        };
+
+        // Grupo por defecto para tags nuevos creados por el usuario.
+        private const string GrupoPorDefecto = "contenido";
+
+        private static TagsFile VocabularioPorDefecto() => new()
+        {
+            Groups = GruposCanonicos.ToDictionary(g => g.Key, g => g.Value.ToList()),
+        };
+
+        // Migración v1 → v2: los tags conocidos van a su grupo, los
+        // desconocidos a "contenido" y "terror" se elimina del vocabulario.
+        private static TagsFile MigrarTagsV1(IEnumerable<string> tagsPlanos)
+        {
+            var migrado = new TagsFile
+            {
+                Groups = GruposCanonicos.Keys.ToDictionary(k => k, _ => new List<string>()),
+            };
+            foreach (var tag in tagsPlanos.Distinct())
+            {
+                if (tag == "terror") continue;
+                var grupo = GruposCanonicos.FirstOrDefault(g => g.Value.Contains(tag)).Key
+                            ?? GrupoPorDefecto;
+                migrado.Groups[grupo].Add(tag);
+            }
+            return migrado;
+        }
+
         private async Task<TagsFile> LeerTagsAsync()
         {
             var path = Path.Combine(SceneBankPath, "tags.json");
@@ -256,28 +299,35 @@ namespace MyCinema.Services
             {
                 try
                 {
-                    return JsonSerializer.Deserialize<TagsFile>(await File.ReadAllTextAsync(path))
-                           ?? new TagsFile();
+                    var file = JsonSerializer.Deserialize<TagsFile>(await File.ReadAllTextAsync(path));
+                    if (file?.Groups is { Count: > 0 } && file.SchemaVersion >= 2)
+                        return file;
+
+                    if (file?.TagsV1 is { Count: > 0 })
+                    {
+                        // v1 (lista plana): se migra y se persiste UNA vez.
+                        var migrado = MigrarTagsV1(file.TagsV1);
+                        await EscribirAtomicoAsync(path, JsonSerializer.Serialize(migrado, _json));
+                        return migrado;
+                    }
                 }
-                catch { /* corrupto: se regenera abajo */ }
+                catch { /* corrupto: cae al vocabulario por defecto */ }
             }
-            return new TagsFile
-            {
-                Tags = new List<string>
-                {
-                    "monologo", "inspirador", "violenta", "iconica", "estetica", "halloween",
-                    "terror", "plano-secuencia", "apertura", "final", "romance", "nostalgico",
-                },
-            };
+            return VocabularioPorDefecto();
         }
 
         private async Task ActualizarTagsAsync(IEnumerable<string> tagsUsados)
         {
             var tagsFile = await LeerTagsAsync();
-            var nuevos = tagsUsados.Where(t => !tagsFile.Tags.Contains(t)).Distinct().ToList();
+            var existentes = tagsFile.Groups.SelectMany(g => g.Value).ToHashSet();
+            var nuevos = tagsUsados.Where(t => !existentes.Contains(t)).Distinct().ToList();
             if (nuevos.Count == 0 && File.Exists(Path.Combine(SceneBankPath, "tags.json"))) return;
 
-            tagsFile.Tags.AddRange(nuevos);
+            // Tags nuevos escritos a mano: siempre al grupo por defecto.
+            if (!tagsFile.Groups.TryGetValue(GrupoPorDefecto, out var contenido))
+                tagsFile.Groups[GrupoPorDefecto] = contenido = new List<string>();
+            contenido.AddRange(nuevos);
+
             await EscribirAtomicoAsync(Path.Combine(SceneBankPath, "tags.json"),
                                        JsonSerializer.Serialize(tagsFile, _json));
         }

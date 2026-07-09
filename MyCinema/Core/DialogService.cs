@@ -16,9 +16,9 @@ namespace MyCinema.Core
             MessageBox.Show(message, "MyCinema", MessageBoxButton.YesNo,
                 MessageBoxImage.Question) == MessageBoxResult.Yes;
 
-        public SceneEdit EditScene(SceneBankScene escena, IEnumerable<string> tagsCanonicos)
+        public SceneEdit EditScene(SceneBankScene escena, Dictionary<string, List<string>> gruposDeTags)
         {
-            var dialog = new SceneMarkerDialog(escena, tagsCanonicos)
+            var dialog = new SceneMarkerDialog(escena, gruposDeTags)
             {
                 Owner = Application.Current.MainWindow,
             };

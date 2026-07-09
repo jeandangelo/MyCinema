@@ -9,8 +9,12 @@ namespace MyCinema.Services
         // Ruta raíz del banco (configurable en %LOCALAPPDATA%\MyCinema\settings.json).
         string SceneBankPath { get; }
 
-        // Vocabulario canónico de tags para autocompletar (tags.json).
+        // Vocabulario canónico aplanado (todos los tags válidos, sin grupo).
         Task<List<string>> GetCanonicalTagsAsync();
+
+        // Vocabulario agrupado (tags.json v2: funcion / contenido / estetica),
+        // para mostrar el selector en secciones.
+        Task<Dictionary<string, List<string>>> GetTagGroupsAsync();
 
         // Agrega una escena al JSON de la película (escritura atómica),
         // actualiza tags.json con tags nuevos y regenera movies.json.

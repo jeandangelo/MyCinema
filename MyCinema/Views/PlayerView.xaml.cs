@@ -591,7 +591,7 @@ namespace MyCinema.Views
                 var dialog = new SceneMarkerDialog(
                     TimeSpan.FromMilliseconds(inMs),
                     TimeSpan.FromMilliseconds(outMs),
-                    await bank.GetCanonicalTagsAsync())
+                    await bank.GetTagGroupsAsync())
                 { Owner = window };
 
                 if (dialog.ShowDialog() == true)

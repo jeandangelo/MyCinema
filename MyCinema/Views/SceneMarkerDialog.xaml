@@ -15,25 +15,34 @@
                    Foreground="White" Margin="0,0,0,16"
                    Text="00:00:00.000 → 00:00:00.000"/>
 
-        <!-- Tags canónicos (tags.json) como chips seleccionables -->
-        <TextBlock Text="Tags" Foreground="Gray" FontWeight="Bold" Margin="0,0,0,6"/>
+        <!-- Tags canónicos (tags.json v2) agrupados en secciones -->
         <ItemsControl x:Name="TagsControl" Margin="0,0,0,10">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel/>
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <CheckBox Content="{Binding Name}"
-                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                              Foreground="White" Margin="0,0,12,6"/>
+                    <StackPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Titulo}" Foreground="Gray"
+                                   FontWeight="Bold" FontSize="12" Margin="0,0,0,4"/>
+                        <ItemsControl ItemsSource="{Binding Tags}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Content="{Binding Name}"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              Foreground="White" Margin="0,0,12,6"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <TextBox x:Name="TxtTagsNuevos"
-                 materialDesign:HintAssist.Hint="Tags nuevos (separados por coma)"
+                 materialDesign:HintAssist.Hint="Tags nuevos (separados por coma; van a Contenido)"
                  Style="{StaticResource MaterialDesignFilledTextBox}"
                  Foreground="White" Margin="0,0,0,16"/>
 

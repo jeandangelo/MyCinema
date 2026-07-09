@@ -156,7 +156,7 @@ namespace MyCinema.ViewModels
             if (item == null) return;
             try
             {
-                var edicion = _dialogService.EditScene(item.Scene, await _sceneBank.GetCanonicalTagsAsync());
+                var edicion = _dialogService.EditScene(item.Scene, await _sceneBank.GetTagGroupsAsync());
                 if (edicion == null) return;   // canceló: no se toca nada
 
                 await _sceneBank.UpdateSceneAsync(item.TmdbId, item.Scene.Id, edicion);
