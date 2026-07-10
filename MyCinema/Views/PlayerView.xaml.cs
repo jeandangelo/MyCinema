@@ -1048,7 +1048,9 @@ namespace MyCinema.Views
                 }
 
                 mainVm.IsHeaderVisible = true;
-                mainVm.Navigation.NavigateTo<HomeViewModel>();
+                // Volver a la vista desde donde se abrió el reproductor
+                // (Banco de Escenas, MovieDetail...), no siempre al Home.
+                mainVm.Navigation.GoBack();
             }
         }
 

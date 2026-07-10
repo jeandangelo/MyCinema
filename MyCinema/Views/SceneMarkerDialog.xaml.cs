@@ -113,6 +113,8 @@ namespace MyCinema.Views
             Inicializar();
         }
 
+        private bool _actualizandoTiempos;  // evita el eco TextChanged ↔ Actualizar
+
         private void InicializarTiempos(long inMs, long outMs)
         {
             _inMs = _inOriginalMs = inMs;
@@ -122,13 +124,43 @@ namespace MyCinema.Views
 
         private void ActualizarTiempos()
         {
-            LblIn.Text = Formatear(TimeSpan.FromMilliseconds(_inMs));
-            LblOut.Text = Formatear(TimeSpan.FromMilliseconds(_outMs));
+            _actualizandoTiempos = true;
+            TxtIn.Text = Formatear(TimeSpan.FromMilliseconds(_inMs));
+            TxtOut.Text = Formatear(TimeSpan.FromMilliseconds(_outMs));
+            _actualizandoTiempos = false;
+            ActualizarDuracion();
+        }
+
+        private void ActualizarDuracion()
+        {
             double dur = (_outMs - _inMs) / 1000.0;
             LblDuracion.Text = dur > 0 ? $"{dur:0.0}s de escena" : "⚠ el fin debe ser posterior al inicio";
             LblDuracion.Foreground = dur > 0
                 ? System.Windows.Media.Brushes.Gray
                 : System.Windows.Media.Brushes.OrangeRed;
+        }
+
+        // Los tiempos también se pueden escribir a mano (HH:MM:SS.mmm).
+        // Mientras se teclea, el último valor válido manda; la duración
+        // se recalcula en vivo y avisa en rojo si el rango es inválido.
+        private void TiempoTexto_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_actualizandoTiempos) return;
+
+            bool inOk = TimeSpan.TryParse(TxtIn.Text, out var tsIn);
+            bool outOk = TimeSpan.TryParse(TxtOut.Text, out var tsOut);
+            if (inOk) _inMs = (long)tsIn.TotalMilliseconds;
+            if (outOk) _outMs = (long)tsOut.TotalMilliseconds;
+
+            if (inOk && outOk)
+            {
+                ActualizarDuracion();
+            }
+            else
+            {
+                LblDuracion.Text = "⚠ formato: HH:MM:SS.mmm";
+                LblDuracion.Foreground = System.Windows.Media.Brushes.OrangeRed;
+            }
         }
 
         private static List<TagGroup> ConstruirGrupos(
@@ -209,9 +241,21 @@ namespace MyCinema.Views
 
         private void BtnGuardar_Click(object sender, RoutedEventArgs e)
         {
+            // Validación final sobre lo ESCRITO (no sobre el último valor
+            // válido): si el texto quedó mal formado, no se guarda a ciegas.
+            if (!TimeSpan.TryParse(TxtIn.Text, out var tsIn)
+                || !TimeSpan.TryParse(TxtOut.Text, out var tsOut))
+            {
+                LblDuracion.Text = "⚠ formato: HH:MM:SS.mmm";
+                LblDuracion.Foreground = System.Windows.Media.Brushes.OrangeRed;
+                return;
+            }
+            _inMs = (long)tsIn.TotalMilliseconds;
+            _outMs = (long)tsOut.TotalMilliseconds;
+
             if (_outMs <= _inMs)
             {
-                ActualizarTiempos();  // muestra la advertencia en rojo
+                ActualizarDuracion();  // muestra la advertencia en rojo
                 return;
             }
             DialogResult = true;

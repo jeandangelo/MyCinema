@@ -6,5 +6,8 @@ namespace MyCinema.Core
     {
         ViewModelBase CurrentView { get; }
         void NavigateTo<TViewModel>() where TViewModel : ViewModelBase;
+
+        // Vuelve a la vista anterior (Home si el historial está vacío).
+        void GoBack();
     }
 }

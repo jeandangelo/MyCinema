@@ -33,8 +33,12 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="INICIO" Foreground="Gray" FontWeight="Bold"
                            FontSize="12" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" x:Name="LblIn" Foreground="White"
-                           FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBox Grid.Column="1" x:Name="TxtIn" Foreground="White"
+                         FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                         Background="Transparent" BorderThickness="0,0,0,1"
+                         BorderBrush="#444" Width="150" HorizontalAlignment="Left"
+                         TextChanged="TiempoTexto_TextChanged"
+                         ToolTip="HH:MM:SS.mmm — editable a mano"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <Button Content="−1s" Tag="-1000" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
                     <Button Content="−0.3" Tag="-300" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
@@ -54,8 +58,12 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="FIN" Foreground="Gray" FontWeight="Bold"
                            FontSize="12" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" x:Name="LblOut" Foreground="White"
-                           FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBox Grid.Column="1" x:Name="TxtOut" Foreground="White"
+                         FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                         Background="Transparent" BorderThickness="0,0,0,1"
+                         BorderBrush="#444" Width="150" HorizontalAlignment="Left"
+                         TextChanged="TiempoTexto_TextChanged"
+                         ToolTip="HH:MM:SS.mmm — editable a mano"/>
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <Button Content="−1s" Tag="-1000" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
                     <Button Content="−0.3" Tag="-300" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
