@@ -11,9 +11,76 @@
 
     <StackPanel Margin="24">
 
-        <TextBlock x:Name="LblRango" FontSize="20" FontWeight="Bold"
-                   Foreground="White" Margin="0,0,0,16"
-                   Text="00:00:00.000 → 00:00:00.000"/>
+        <!-- Rango del corte: editable con ajuste fino y verificable en el
+             player ([PROBAR CORTE] reproduce exactamente in→out detrás). -->
+        <StackPanel Margin="0,0,0,16">
+            <StackPanel.Resources>
+                <Style x:Key="NudgeBtn" TargetType="Button"
+                       BasedOn="{StaticResource MaterialDesignFlatButton}">
+                    <Setter Property="Foreground" Value="#BBB"/>
+                    <Setter Property="Padding" Value="6,0"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="26"/>
+                    <Setter Property="FontSize" Value="12"/>
+                </Style>
+            </StackPanel.Resources>
+
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="58"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="INICIO" Foreground="Gray" FontWeight="Bold"
+                           FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" x:Name="LblIn" Foreground="White"
+                           FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Content="−1s" Tag="-1000" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="−0.3" Tag="-300" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="+0.3" Tag="300" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="+1s" Tag="1000" Click="NudgeIn_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button x:Name="BtnAhoraIn" Content="AHORA" Click="AhoraIn_Click"
+                            Style="{StaticResource NudgeBtn}" Foreground="#E50914"
+                            ToolTip="Usar el tiempo actual del reproductor"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="58"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="FIN" Foreground="Gray" FontWeight="Bold"
+                           FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" x:Name="LblOut" Foreground="White"
+                           FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Content="−1s" Tag="-1000" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="−0.3" Tag="-300" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="+0.3" Tag="300" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button Content="+1s" Tag="1000" Click="NudgeOut_Click" Style="{StaticResource NudgeBtn}"/>
+                    <Button x:Name="BtnAhoraOut" Content="AHORA" Click="AhoraOut_Click"
+                            Style="{StaticResource NudgeBtn}" Foreground="#E50914"
+                            ToolTip="Usar el tiempo actual del reproductor"/>
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnProbar" Click="BtnProbar_Click"
+                        Background="#2A2A2A" Foreground="White" BorderThickness="0"
+                        Padding="12,5">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Play" VerticalAlignment="Center"
+                                                 Width="16" Height="16" Margin="0,0,6,0"/>
+                        <TextBlock Text="PROBAR CORTE" FontWeight="Bold" FontSize="12"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="LblDuracion" Foreground="Gray"
+                           VerticalAlignment="Center" Margin="12,0,0,0"/>
+            </StackPanel>
+        </StackPanel>
 
         <!-- Tags canónicos (tags.json v2) agrupados en secciones -->
         <ItemsControl x:Name="TagsControl" Margin="0,0,0,10">
@@ -89,7 +156,7 @@
                   Foreground="White" Margin="0,0,0,20"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="CANCELAR" Click="BtnCancelar_Click"
+            <Button x:Name="BtnCancelar" Content="CANCELAR" Click="BtnCancelar_Click"
                     Style="{StaticResource MaterialDesignFlatButton}"
                     Foreground="#AAA" Margin="0,0,10,0"/>
             <Button Content="GUARDAR ESCENA" Click="BtnGuardar_Click"

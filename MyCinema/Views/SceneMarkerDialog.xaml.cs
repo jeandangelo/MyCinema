@@ -29,6 +29,12 @@ namespace MyCinema.Views
         private readonly List<TagGroup> _grupos;
         private readonly List<TagOption> _tagOptions;   // aplanado, para TagsSeleccionados
 
+        // Rango del corte, editable dentro del diálogo.
+        private long _inMs, _outMs;
+        private long _inOriginalMs, _outOriginalMs;
+        private readonly Func<long> _tiempoActual;          // tiempo del player (null sin player)
+        private readonly Action<long, long> _previsualizar; // reproduce in→out en el player
+
         public List<string> TagsSeleccionados =>
             _tagOptions.Where(t => t.IsSelected).Select(t => t.Name)
                 .Concat((TxtTagsNuevos.Text ?? "")
@@ -46,17 +52,33 @@ namespace MyCinema.Views
         public string LookOverride =>
             (CmbLook.SelectedItem as ComboBoxItem)?.Tag is string t && t.Length > 0 ? t : null;
 
-        // Modo creación: recién marcada con [I]/[O], campos vacíos.
+        // Tiempos resultantes (pueden diferir de los originales si se ajustaron).
+        public TimeSpan InEditado => TimeSpan.FromMilliseconds(_inMs);
+        public TimeSpan OutEditado => TimeSpan.FromMilliseconds(_outMs);
+        public bool TiemposCambiados => _inMs != _inOriginalMs || _outMs != _outOriginalMs;
+
+        // Modo creación: recién marcada con [I]/[O], campos vacíos. Los
+        // callbacks conectan con el reproductor (tiempo actual / previsualizar).
         public SceneMarkerDialog(TimeSpan tsIn, TimeSpan tsOut,
-            IReadOnlyDictionary<string, List<string>> gruposDeTags)
+            IReadOnlyDictionary<string, List<string>> gruposDeTags,
+            Func<long> tiempoActual = null, Action<long, long> previsualizar = null)
         {
             InitializeComponent();
+            _tiempoActual = tiempoActual;
+            _previsualizar = previsualizar;
             _grupos = ConstruirGrupos(gruposDeTags, seleccionados: null);
             _tagOptions = _grupos.SelectMany(g => g.Tags).ToList();
-            Inicializar($"{Formatear(tsIn)}  →  {Formatear(tsOut)}");
+
+            // En creación, cancelar DESCARTA el corte: que el botón lo diga.
+            BtnCancelar.Content = "DESCARTAR CORTE";
+
+            InicializarTiempos((long)tsIn.TotalMilliseconds, (long)tsOut.TotalMilliseconds);
+            Inicializar();
         }
 
         // Modo edición: precargado con los valores actuales de la escena.
+        // Sin player a mano (Panel de Escenas): los tiempos se ajustan a ciegas
+        // pero con la misma precisión; previsualizar queda oculto.
         public SceneMarkerDialog(SceneBankScene escena,
             IReadOnlyDictionary<string, List<string>> gruposDeTags)
         {
@@ -80,7 +102,33 @@ namespace MyCinema.Views
                 if ((string)item.Tag == (escena.LookOverride ?? ""))
                     CmbLook.SelectedItem = item;
 
-            Inicializar($"{escena.In}  →  {escena.Out}");
+            TimeSpan.TryParse(escena.In, out var tsIn);
+            TimeSpan.TryParse(escena.Out, out var tsOut);
+            InicializarTiempos((long)tsIn.TotalMilliseconds, (long)tsOut.TotalMilliseconds);
+
+            BtnProbar.Visibility = Visibility.Collapsed;
+            BtnAhoraIn.Visibility = Visibility.Collapsed;
+            BtnAhoraOut.Visibility = Visibility.Collapsed;
+
+            Inicializar();
+        }
+
+        private void InicializarTiempos(long inMs, long outMs)
+        {
+            _inMs = _inOriginalMs = inMs;
+            _outMs = _outOriginalMs = outMs;
+            ActualizarTiempos();
+        }
+
+        private void ActualizarTiempos()
+        {
+            LblIn.Text = Formatear(TimeSpan.FromMilliseconds(_inMs));
+            LblOut.Text = Formatear(TimeSpan.FromMilliseconds(_outMs));
+            double dur = (_outMs - _inMs) / 1000.0;
+            LblDuracion.Text = dur > 0 ? $"{dur:0.0}s de escena" : "⚠ el fin debe ser posterior al inicio";
+            LblDuracion.Foreground = dur > 0
+                ? System.Windows.Media.Brushes.Gray
+                : System.Windows.Media.Brushes.OrangeRed;
         }
 
         private static List<TagGroup> ConstruirGrupos(
@@ -103,9 +151,8 @@ namespace MyCinema.Views
             _ => char.ToUpperInvariant(clave[0]) + clave[1..],
         };
 
-        private void Inicializar(string rango)
+        private void Inicializar()
         {
-            LblRango.Text = rango;
             TagsControl.ItemsSource = _grupos;
 
             // Foco directo al primer campo de texto: llegar tecleando desde
@@ -116,6 +163,43 @@ namespace MyCinema.Views
         private static string Formatear(TimeSpan t) =>
             $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
 
+        // ── Ajuste fino del rango ────────────────────────────────────────────
+
+        private static long DeltaDe(object sender) =>
+            long.TryParse((sender as FrameworkElement)?.Tag as string, out long d) ? d : 0;
+
+        private void NudgeIn_Click(object sender, RoutedEventArgs e)
+        {
+            _inMs = Math.Max(0, _inMs + DeltaDe(sender));
+            ActualizarTiempos();
+        }
+
+        private void NudgeOut_Click(object sender, RoutedEventArgs e)
+        {
+            _outMs = Math.Max(0, _outMs + DeltaDe(sender));
+            ActualizarTiempos();
+        }
+
+        private void AhoraIn_Click(object sender, RoutedEventArgs e)
+        {
+            if (_tiempoActual == null) return;
+            _inMs = Math.Max(0, _tiempoActual());
+            ActualizarTiempos();
+        }
+
+        private void AhoraOut_Click(object sender, RoutedEventArgs e)
+        {
+            if (_tiempoActual == null) return;
+            _outMs = Math.Max(0, _tiempoActual());
+            ActualizarTiempos();
+        }
+
+        private void BtnProbar_Click(object sender, RoutedEventArgs e)
+        {
+            if (_outMs > _inMs)
+                _previsualizar?.Invoke(_inMs, _outMs);
+        }
+
         private void SliderIntensidad_ValueChanged(object sender,
             RoutedPropertyChangedEventArgs<double> e)
         {
@@ -123,7 +207,16 @@ namespace MyCinema.Views
                 LblIntensidad.Text = ((int)e.NewValue).ToString();
         }
 
-        private void BtnGuardar_Click(object sender, RoutedEventArgs e) => DialogResult = true;
+        private void BtnGuardar_Click(object sender, RoutedEventArgs e)
+        {
+            if (_outMs <= _inMs)
+            {
+                ActualizarTiempos();  // muestra la advertencia en rojo
+                return;
+            }
+            DialogResult = true;
+        }
+
         private void BtnCancelar_Click(object sender, RoutedEventArgs e) => DialogResult = false;
     }
 }

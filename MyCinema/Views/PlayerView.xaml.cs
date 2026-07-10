@@ -37,6 +37,10 @@ namespace MyCinema.Views
         private long _sceneInMs = -1;
         private DispatcherTimer _toastTimer;
 
+        // Previsualización de un corte (in→out) desde el diálogo de escenas.
+        private DispatcherTimer _previewTimer;
+        private long _previewOutMs;
+
         // Subtítulos externos (archivos junto a la película).
         private string[] _subtitulosExternos = Array.Empty<string>();
         private bool _subtitulosAgregados;
@@ -101,6 +105,19 @@ namespace MyCinema.Views
 
             _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.5) };
             _toastTimer.Tick += (s, e) => { _toastTimer.Stop(); SceneToast.Visibility = Visibility.Collapsed; };
+
+            // Previsualización de corte: reproduce y pausa al llegar al OUT.
+            // Corre también durante el ShowDialog modal (dispatcher anidado).
+            _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+            _previewTimer.Tick += (s, e) =>
+            {
+                if (_mediaPlayer == null || _mediaPlayer.Time >= _previewOutMs)
+                {
+                    _previewTimer.Stop();
+                    _expectedPlaying = false;
+                    _mediaPlayer?.Pause();
+                }
+            };
 
             _mediaPlayer.EncounteredError += MediaPlayer_EncounteredError;
             _mediaPlayer.LengthChanged += MediaPlayer_LengthChanged;
@@ -437,6 +454,7 @@ namespace MyCinema.Views
 
             _uiSyncTimer?.Stop();
             _seekTimer?.Stop();
+            _previewTimer?.Stop();
 
             // Si el player se descarga con el cursor oculto, sin esto el resto
             // de la app quedaba sin cursor (el override es global).
@@ -711,6 +729,19 @@ namespace MyCinema.Views
             _toastTimer.Start();
         }
 
+        // Reproduce exactamente in→out (llamado por el diálogo de escenas):
+        // permite verificar el corte antes de decidir guardarlo o descartarlo.
+        private void PrevisualizarCorte(long inMs, long outMs)
+        {
+            if (_mediaPlayer == null) return;
+            _previewOutMs = outMs;
+            _stallTicks = 0;
+            _mediaPlayer.Time = inMs;
+            _expectedPlaying = true;
+            _mediaPlayer.Play();
+            _previewTimer.Start();
+        }
+
         private async void MarcarOut()
         {
             if (_sceneInMs < 0)
@@ -777,15 +808,25 @@ namespace MyCinema.Views
                 });
                 _sceneInMs = -1;   // el corte ya está a salvo
 
-                // 2) Etiquetado como paso opcional.
+                // 2) Verificación y decisión: el diálogo permite ajustar el
+                // in/out con precisión, PROBAR el corte en el player, y recién
+                // ahí guardar — o descartar, que elimina el corte del banco.
                 var dialog = new SceneMarkerDialog(
                     TimeSpan.FromMilliseconds(inMs),
                     TimeSpan.FromMilliseconds(outMs),
-                    await bank.GetTagGroupsAsync())
+                    await bank.GetTagGroupsAsync(),
+                    tiempoActual: () => _mediaPlayer?.Time ?? 0,
+                    previsualizar: PrevisualizarCorte)
                 { Owner = window };
 
-                if (dialog.ShowDialog() == true)
+                bool guardar = dialog.ShowDialog() == true;
+                _previewTimer.Stop();  // por si quedó una previsualización corriendo
+
+                if (guardar)
                 {
+                    if (dialog.TiemposCambiados)
+                        await bank.UpdateSceneTimingAsync(mainVm.SelectedMovie.Id, sceneId,
+                                                          dialog.InEditado, dialog.OutEditado);
                     await bank.UpdateSceneAsync(mainVm.SelectedMovie.Id, sceneId,
                         new MyCinema.Models.SceneEdit
                         {
@@ -796,11 +837,17 @@ namespace MyCinema.Views
                             IntroCandidate = dialog.CandidataIntro,
                             LookOverride = dialog.LookOverride,
                         });
-                    MostrarToast($"✅ Escena {sceneId} guardada: {FormatearMs(inMs)} → {FormatearMs(outMs)}");
+                    MostrarToast($"✅ Escena {sceneId} guardada: "
+                        + $"{FormatearMs((long)dialog.InEditado.TotalMilliseconds)} → "
+                        + $"{FormatearMs((long)dialog.OutEditado.TotalMilliseconds)}");
                 }
                 else
                 {
-                    MostrarToast($"💾 Escena {sceneId} guardada sin etiquetar — complétala en el Panel de Escenas");
+                    // Descartar = borrar el corte que se guardó defensivamente
+                    // en el paso 1 (un crash a mitad del diálogo no lo pierde,
+                    // pero cancelar sí lo elimina de verdad).
+                    await bank.DeleteSceneAsync(mainVm.SelectedMovie.Id, sceneId);
+                    MostrarToast("🗑 Corte descartado");
                 }
             }
             catch (Exception ex)
@@ -966,6 +1013,7 @@ namespace MyCinema.Views
 
             _uiSyncTimer?.Stop();
             _seekTimer?.Stop();
+            _previewTimer?.Stop();
             CambiarEstadoCursor(EstadoCursor.Liberado);
 
             // En estado Ended/Error VLC reporta Time = -1: sin el fallback a

@@ -75,7 +75,9 @@ namespace MyCinema.Models
     }
 
     // Campos editables de una escena existente (Panel de Escenas / diálogo
-    // en modo edición). El in/out y el id NUNCA se editan por esta vía.
+    // en modo edición). DTO interno de la app, no es contrato del banco.
+    // UpdateSceneAsync solo aplica el enriquecimiento; si el diálogo ajustó
+    // el rango, NuevoIn/NuevoOut viajan aparte hacia UpdateSceneTimingAsync.
     public class SceneEdit
     {
         public List<string> Tags { get; set; } = new();
@@ -84,6 +86,8 @@ namespace MyCinema.Models
         public string Note { get; set; }
         public bool IntroCandidate { get; set; }
         public string LookOverride { get; set; }
+        public TimeSpan? NuevoIn { get; set; }
+        public TimeSpan? NuevoOut { get; set; }
     }
 
     // Borrador que el diálogo del reproductor entrega al servicio.

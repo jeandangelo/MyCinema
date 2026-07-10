@@ -159,6 +159,9 @@ namespace MyCinema.ViewModels
                 var edicion = _dialogService.EditScene(item.Scene, await _sceneBank.GetTagGroupsAsync());
                 if (edicion == null) return;   // canceló: no se toca nada
 
+                if (edicion.NuevoIn.HasValue && edicion.NuevoOut.HasValue)
+                    await _sceneBank.UpdateSceneTimingAsync(item.TmdbId, item.Scene.Id,
+                        edicion.NuevoIn.Value, edicion.NuevoOut.Value);
                 await _sceneBank.UpdateSceneAsync(item.TmdbId, item.Scene.Id, edicion);
                 await LoadAsync();
             }

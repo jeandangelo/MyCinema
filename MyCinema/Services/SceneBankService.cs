@@ -183,6 +183,27 @@ namespace MyCinema.Services
             catch { /* ídem */ }
         }
 
+        public async Task UpdateSceneTimingAsync(int tmdbId, string sceneId,
+                                                 TimeSpan tsIn, TimeSpan tsOut)
+        {
+            if (tsOut <= tsIn)
+                throw new ArgumentException("El fin del corte debe ser posterior al inicio.");
+
+            var path = RutaEscenas(tmdbId);
+            var data = File.Exists(path)
+                ? JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path))
+                : null;
+
+            var escena = data?.Scenes.FirstOrDefault(s => s.Id == sceneId)
+                ?? throw new InvalidOperationException($"No existe la escena {sceneId} en el banco.");
+
+            escena.In = FormatearTs(tsIn);
+            escena.Out = FormatearTs(tsOut);
+
+            await ReintentarAsync(() =>
+                EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
+        }
+
         public async Task DeleteSceneAsync(int tmdbId, string sceneId)
         {
             var path = RutaEscenas(tmdbId);

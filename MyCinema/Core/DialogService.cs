@@ -33,6 +33,8 @@ namespace MyCinema.Core
                 Note = dialog.Nota,
                 IntroCandidate = dialog.CandidataIntro,
                 LookOverride = dialog.LookOverride,
+                NuevoIn = dialog.TiemposCambiados ? dialog.InEditado : null,
+                NuevoOut = dialog.TiemposCambiados ? dialog.OutEditado : null,
             };
         }
     }

@@ -28,10 +28,14 @@ namespace MyCinema.Services
         // Recorre scenes/ directamente (movies.json es solo un índice derivado).
         Task<List<SceneBankFile>> GetAllMoviesWithScenesAsync();
 
-        // Actualiza SOLO los campos editables de una escena (tags, mood,
-        // intensidad, nota, intro_candidate, look_override). Nunca toca
+        // Actualiza SOLO los campos de enriquecimiento de una escena (tags,
+        // mood, intensidad, nota, intro_candidate, look_override). No toca
         // in/out ni renumera ids.
         Task UpdateSceneAsync(int tmdbId, string sceneId, SceneEdit cambios);
+
+        // Ajusta el in/out de una escena existente (vía explícita y separada
+        // del enriquecimiento; el id nunca cambia). Falla si out <= in.
+        Task UpdateSceneTimingAsync(int tmdbId, string sceneId, TimeSpan tsIn, TimeSpan tsOut);
 
         // Elimina una escena sin renumerar el resto. Si la película queda sin
         // escenas, se elimina su JSON (movies.json se regenera sin ella).
