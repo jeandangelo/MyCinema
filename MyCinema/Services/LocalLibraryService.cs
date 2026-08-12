@@ -7,9 +7,10 @@ namespace MyCinema.Services
 {
     public class LocalLibraryService : ILocalLibraryService
     {
-        // TODO: Ajusta esta ruta a tu carpeta sincronizada por rclone.
-        // Más adelante se puede mover a appsettings.json o a configuración de usuario.
-        private const string RootFolder = @"X:\Peliculas";
+        // La ruta vive en appsettings.local.json ("movies_root"), leída por
+        // AppConfig al arrancar. Se consulta en cada escaneo (no se cachea en
+        // un campo) para no fijar el valor antes de que AppConfig.Cargar corra.
+        private static string RootFolder => Core.AppConfig.MoviesRoot;
 
         private static readonly string[] VideoExtensions = { ".mp4", ".mkv", ".avi" };
 

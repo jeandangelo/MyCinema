@@ -5,13 +5,20 @@ using System.Text.Json;
 namespace MyCinema.Core
 {
     // Configuración local (appsettings.local.json junto al ejecutable).
-    // La API key de TMDB vive AQUÍ, nunca en el código: el historial de Git
-    // contiene la key vieja y por eso este repo permanece privado.
+    // Única autoridad de rutas y secretos: nada de esto vive en el código.
+    // La API key de TMDB va AQUÍ; el archivo está en .gitignore.
     public static class AppConfig
     {
         private const string Placeholder = "TU_API_KEY_DE_TMDB_AQUI";
 
+        // Respaldo para instalaciones que aún no declaran "movies_root".
+        // No es un valor de negocio: es el default histórico del proyecto.
+        private const string MoviesRootPorDefecto = @"X:\Peliculas";
+
         public static string TmdbApiKey { get; private set; } = "";
+
+        // Carpeta raíz de la biblioteca de video (unidad rclone).
+        public static string MoviesRoot { get; private set; } = MoviesRootPorDefecto;
 
         // Devuelve null si la configuración está completa; si no, un mensaje
         // claro con los pasos para crear el archivo local.
@@ -29,6 +36,16 @@ namespace MyCinema.Core
             try
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
+
+                // Ruta de la biblioteca: opcional. Si falta, se mantiene el
+                // default y el escaneo simplemente no encuentra nada (la
+                // ausencia de la carpeta ya se maneja en LocalLibraryService).
+                if (doc.RootElement.TryGetProperty("movies_root", out var r)
+                    && !string.IsNullOrWhiteSpace(r.GetString()))
+                {
+                    MoviesRoot = r.GetString();
+                }
+
                 if (doc.RootElement.TryGetProperty("tmdb_api_key", out var p)
                     && !string.IsNullOrWhiteSpace(p.GetString())
                     && p.GetString() != Placeholder)
