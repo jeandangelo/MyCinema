@@ -258,8 +258,16 @@ namespace MyCinema.Services
                 await _database.CreateTableAsync<LocalMovie>();
             }
 
+            // Sin filtro por IsWatched: una película ya vista que se está
+            // reviendo debe volver a aparecer aquí sin perder su marca de vista.
+            // Las dos columnas responden preguntas distintas: IsWatched es
+            // historial ("¿la viste alguna vez?") y ProgressSeconds es estado
+            // actual ("¿te quedó a medias?"). Al terminarla, ProgressSeconds
+            // vuelve a 0 y sale sola de la lista.
+            // Mismo criterio en MyCinemaServer (GetContinuarViendoAsync): las
+            // dos apps leen la misma tabla y no pueden discrepar.
             return await _database.Table<LocalMovie>()
-                            .Where(x => x.ProgressSeconds > 5 && !x.IsWatched && x.FilePath != null)
+                            .Where(x => x.ProgressSeconds > 5 && x.FilePath != null)
                             .ToListAsync();
         }
 
