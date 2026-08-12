@@ -44,10 +44,21 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   desde v1 al leer. Ver SCHEMA.md en el repo CineReel (fuente de verdad).
 
 ## Deudas conocidas
-- 🚨 **API key de TMDB hardcodeada en `Services/MovieService.cs`** y presente en
-  el historial de Git. Antes de cualquier push a remoto: moverla a
-  `appsettings.local.json` (ya está en .gitignore) o variable de entorno.
-  El repo debe permanecer PRIVADO.
+- ✅ **API key de TMDB fuera del código** (commit `e138504`): vive en
+  `appsettings.local.json` (ignorado por git), la lee `Core/AppConfig` y
+  `App.OnStartup` valida que exista antes de levantar la UI.
+- ✅ **Key vieja ROTADA el 11-ago-2026.** Seguía en el historial (commits
+  `3c52e06` y `ee83c0f`) y ese historial ya estaba en `origin`; borrarla del
+  código no la borra del historial, así que se regeneró en themoviedb.org
+  (Settings → API → *regenerate key*, cuenta `jeandangelon@gmail.com`).
+  La expuesta ahora devuelve 401: el texto que quedó en los commits es
+  inútil. Rotar se prefirió a reescribir el historial — invalida la clave
+  sin romper los 24 hashes de commit.
+  Verificado: la key nueva funciona, no aparece en ningún archivo rastreado
+  ni en el historial, y `appsettings.local.json` sigue ignorado.
+  **El repo ya puede hacerse público.**
+  ⚠️ Al verificar que una clave murió, no repitas una URL ya consultada:
+  la CDN de TMDB cachea la respuesta y devuelve 200 sin validar la key.
 - `LocalLibraryService.RootFolder` hardcodeado (`X:\Peliculas`) → mover a config.
 - Duplicación: `IDatabaseService.cs` existe en la raíz Y en `Services/`
   (el de la raíz está desactualizado; consolidar en `Services/`).
