@@ -59,10 +59,24 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   **El repo ya puede hacerse público.**
   ⚠️ Al verificar que una clave murió, no repitas una URL ya consultada:
   la CDN de TMDB cachea la respuesta y devuelve 200 sin validar la key.
-- `LocalLibraryService.RootFolder` hardcodeado (`X:\Peliculas`) → mover a config.
-- Duplicación: `IDatabaseService.cs` existe en la raíz Y en `Services/`
-  (el de la raíz está desactualizado; consolidar en `Services/`).
-- Rama Git es `master` (los otros repos usan `main`).
+- ✅ **Ruta de la biblioteca a config** (`8075a7d`): `LocalLibraryService` lee
+  `AppConfig.MoviesRoot` (campo `movies_root` de `appsettings.local.json`).
+  Es opcional; si falta se usa el default histórico y el escaneo degrada solo.
+- ✅ **`IDatabaseService.cs` duplicado eliminado** (`c932511`): la copia de la
+  raíz estaba fuera del csproj (nunca se compiló) y tenía la firma vieja de
+  Google Drive. La única autoridad es `MyCinema/Services/`.
+- ✅ **Rama renombrada `master` → `main`** (11-ago-2026), remoto incluido:
+  se subió `main`, se cambió la rama por defecto en GitHub y se borró
+  `master` tras verificar que era ancestro de `main` (nada que perder).
+  Ahora los seis repos usan `main`.
+
+### Deudas abiertas
+- Sin tests: no hay proyecto de pruebas. Candidatos naturales para empezar:
+  `PasswordHasher` (hash/verify), `AppConfig.Cargar` (los tres casos de error)
+  y `SceneBankService` (ya tiene constructor con ruta para tests).
+- Sin CI: ningún workflow de GitHub Actions que compile en cada push.
+- `PlayerView.xaml.cs` tiene 934 líneas de code-behind. Está justificado por el
+  airspace del HwndHost, pero conviene extraer lo que no dependa de WPF.
 
 ## Convenciones
 Código y comentarios en español (estilo existente). MVVM: lógica en ViewModels,
