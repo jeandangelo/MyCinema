@@ -19,6 +19,22 @@ namespace MyCinema.ViewModels
             set => SetProperty(ref _startAtSeconds, value);
         }
 
+        // ¿Esta reproducción es una ESCENA del banco, y no la película?
+        //
+        // El player guarda progreso contra SelectedMovie, así que abrir una
+        // escena del minuto 45 y cerrarla dejaba el progreso de la película en
+        // el minuto 45 y se perdía el punto real donde ibas. Ver una escena es
+        // CONSULTAR, no avanzar en la película.
+        //
+        // Se enciende en cada punto que reproduce una escena y se apaga en la
+        // reproducción normal, para que no quede pegado de una vez anterior.
+        private bool _modoEscena;
+        public bool ModoEscena
+        {
+            get => _modoEscena;
+            set => SetProperty(ref _modoEscena, value);
+        }
+
         private string _searchText;
         public string SearchText
         {

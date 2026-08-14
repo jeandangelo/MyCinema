@@ -67,6 +67,10 @@ namespace MyCinema.Services
             if (movie != null)
             {
                 movie.ProgressSeconds = seconds;
+                // Se marca SIEMPRE, también al terminar (seconds = 0): aunque la
+                // película salga de "Continuar viendo", la marca sirve para
+                // ordenarla si se vuelve a empezar.
+                movie.LastPlayedAt = DateTime.Now;
                 await _database.UpdateAsync(movie);
             }
         }
@@ -266,8 +270,13 @@ namespace MyCinema.Services
             // vuelve a 0 y sale sola de la lista.
             // Mismo criterio en MyCinemaServer (GetContinuarViendoAsync): las
             // dos apps leen la misma tabla y no pueden discrepar.
+            // Ordenado por lo último reproducido: lo que acabas de ver va
+            // primero. Sin este orden salían por orden de inserción en la
+            // tabla, así que la película recién vista aparecía al final de la
+            // fila y había que buscarla.
             return await _database.Table<LocalMovie>()
                             .Where(x => x.ProgressSeconds > 5 && x.FilePath != null)
+                            .OrderByDescending(x => x.LastPlayedAt)
                             .ToListAsync();
         }
 

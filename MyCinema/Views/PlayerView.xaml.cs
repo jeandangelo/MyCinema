@@ -546,6 +546,11 @@ namespace MyCinema.Views
             if (window?.DataContext is MyCinema.ViewModels.MainViewModel mainVm
                 && mainVm.SelectedMovie != null)
             {
+                // Ver una escena del banco no avanza la película: si se guardara,
+                // el progreso quedaría en el minuto de la escena y se perdería
+                // el punto real donde ibas.
+                if (mainVm.ModoEscena) return;
+
                 var dbService = ((App)Application.Current).GetService<MyCinema.Services.IDatabaseService>();
                 _ = dbService?.SaveProgressAsync(mainVm.SelectedMovie.Id, seconds);
             }
@@ -1029,7 +1034,10 @@ namespace MyCinema.Views
             var window = Window.GetWindow(this);
             if (window?.DataContext is MyCinema.ViewModels.MainViewModel mainVm)
             {
-                if (mainVm.SelectedMovie != null && currentSeconds > 5)
+                // ModoEscena: se estaba viendo una escena del banco, no la
+                // película. No se guarda progreso NI se marca como vista — el
+                // punto real donde ibas debe quedar intacto.
+                if (mainVm.SelectedMovie != null && currentSeconds > 5 && !mainVm.ModoEscena)
                 {
                     var dbService = ((App)Application.Current).GetService<MyCinema.Services.IDatabaseService>();
                     if (dbService != null)

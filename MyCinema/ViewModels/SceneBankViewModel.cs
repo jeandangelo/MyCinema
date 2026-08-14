@@ -146,6 +146,9 @@ namespace MyCinema.ViewModels
                 ?? new Movie { Id = item.TmdbId, Title = item.MovieTitle, VideoUrl = ruta };
             _mainViewModel.PlayingMoviePath = ruta;
             _mainViewModel.StartAtSeconds = tsIn.TotalSeconds;
+            // Desde el banco SIEMPRE se ve una escena, nunca la película: no
+            // debe tocarse el progreso guardado.
+            _mainViewModel.ModoEscena = true;
             _mainViewModel.IsHeaderVisible = false;
 
             _navigation.NavigateTo<PlayerViewModel>();

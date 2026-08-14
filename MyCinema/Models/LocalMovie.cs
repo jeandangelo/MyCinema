@@ -32,6 +32,12 @@ namespace MyCinema.Models
 
         public DateTime AddedAt { get; set; }
 
+        // Última vez que se REPRODUJO. Ni AddedAt (cuándo se agregó a la
+        // biblioteca) ni WatchEntry (diario de películas terminadas) responden
+        // "¿cuál toqué hace un rato?", que es lo que debe ordenar "Continuar
+        // viendo". La columna la comparte MyCinemaServer (SCHEMA_DB.md, v2).
+        public DateTime? LastPlayedAt { get; set; }
+
         // --- MODO LETTERBOXD ---
         public double? UserRating { get; set; }   // 0.5 - 5.0
         public string ReviewText { get; set; }

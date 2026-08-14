@@ -79,7 +79,13 @@ namespace MyCinema.ViewModels
             _dialogService = dialogService;
             _sceneBank = sceneBank;
 
-            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
+            // Atrás vuelve a la vista ANTERIOR, no al Home.
+            //
+            // Antes ejecutaba NavigateHomeCommand, que además de ir al Home
+            // limpia la búsqueda a propósito. Efecto: buscabas una película,
+            // entrabas al detalle, volvías... y tenías que escribir la búsqueda
+            // otra vez. El botón decía "atrás" pero hacía "inicio".
+            GoBackCommand = new RelayCommand(o => _navigation.GoBack());
 
             PlayMovieCommand = new RelayCommand(async o => await PlayMovieAsync());
 
@@ -113,7 +119,9 @@ namespace MyCinema.ViewModels
 
         // Ruta común de reproducción: valida vínculo y acceso al archivo y
         // abre el player en el segundo pedido (0 = desde el principio).
-        private async Task PlayFromSecondsAsync(double startAtSeconds)
+        // esEscena distingue "seguir viendo la película" de "echar un vistazo a
+        // una escena del banco": lo segundo NO debe alterar el progreso.
+        private async Task PlayFromSecondsAsync(double startAtSeconds, bool esEscena = false)
         {
             await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
             if (!IsFileLinked || string.IsNullOrEmpty(SelectedMovie.VideoUrl))
@@ -136,6 +144,7 @@ namespace MyCinema.ViewModels
             // Lo dejamos en MainViewModel para que PlayerViewModel lo lea
             _mainViewModel.PlayingMoviePath = SelectedMovie.VideoUrl;
             _mainViewModel.StartAtSeconds = startAtSeconds;
+            _mainViewModel.ModoEscena = esEscena;   // se fija siempre, para no heredar el valor anterior
             _mainViewModel.IsHeaderVisible = false;
 
             _navigation.NavigateTo<PlayerViewModel>();
@@ -175,7 +184,7 @@ namespace MyCinema.ViewModels
                 _dialogService.ShowMessage($"Timestamp inválido en la escena {item.Scene.Id}: {item.Scene.In}");
                 return;
             }
-            await PlayFromSecondsAsync(tsIn.TotalSeconds);
+            await PlayFromSecondsAsync(tsIn.TotalSeconds, esEscena: true);
         }
 
         private async Task EditSceneAsync(SceneListItem item)
