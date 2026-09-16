@@ -164,7 +164,7 @@ namespace MyCinema.ViewModels
                             TmdbId = banco.TmdbId,
                             MovieTitle = banco.Title,
                             FilePath = banco.File,
-                            WatchedAt = banco.WatchedAt,
+                            WatchedAt = banco.Watchings.Count > 0 ? banco.Watchings[^1] : null,
                             Rating = banco.Rating,
                             Scene = s,
                         });
@@ -255,7 +255,11 @@ namespace MyCinema.ViewModels
             await _databaseService.SetRatingAsync(SelectedMovie.Id, rating);
             try
             {
-                await _sceneBank.SyncMovieMetadataAsync(SelectedMovie.Id, rating ?? 0, null);
+                // Empuja rating + todas las fechas de visualización (WatchEntry).
+                // El Sync además completa metadatos de TMDB si faltan.
+                var hist = await _databaseService.GetWatchHistoryAsync(SelectedMovie.Id);
+                var watchings = hist.ConvertAll(h => h.WatchedAt);
+                await _sceneBank.SyncMovieMetadataAsync(SelectedMovie.Id, rating ?? 0, watchings);
             }
             catch { /* banco inaccesible: la BD ya guardó; se sincroniza al próximo cambio */ }
         }

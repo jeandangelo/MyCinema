@@ -93,7 +93,7 @@ namespace MyCinema.ViewModels
                         TmdbId = p.TmdbId,
                         MovieTitle = $"{p.Title} ({p.Year})",
                         FilePath = p.File,
-                        WatchedAt = p.WatchedAt,
+                        WatchedAt = p.Watchings.Count > 0 ? p.Watchings[^1] : null,
                         Rating = p.Rating,
                         Scene = s,
                     }))

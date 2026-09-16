@@ -30,15 +30,43 @@ namespace MyCinema.Services
 
         public string SceneBankPath { get; }
 
-        public SceneBankService() : this(null) { }
+        // TMDB para enriquecer metadatos (A5); null en el arnés de tests.
+        private readonly IMovieService _movies;
+
+        // Constructor que usa la DI (IMovieService registrado).
+        public SceneBankService(IMovieService movies = null) : this(null, movies) { }
 
         // Testabilidad: permite apuntar a un banco alternativo (arnés de
         // verificación). Con null usa la ruta configurada en settings.json.
-        public SceneBankService(string rutaBanco)
+        public SceneBankService(string rutaBanco, IMovieService movies = null)
         {
             SceneBankPath = string.IsNullOrWhiteSpace(rutaBanco)
                 ? CargarRutaConfigurada()
                 : rutaBanco;
+            _movies = movies;
+        }
+
+        // Migración v1 -> v2 al leer un archivo del banco: watched_at (string)
+        // pasa a watchings; se asegura source por escena. No escribe: solo
+        // deja `data` listo para reescribir en v2.
+        private static void MigrarV2(SceneBankFile data)
+        {
+            if (data == null) return;
+            if (data.Watchings == null) data.Watchings = new();
+            if (!string.IsNullOrWhiteSpace(data.WatchedAtLegacy)
+                && data.Watchings.Count == 0)
+                data.Watchings.Add(data.WatchedAtLegacy);
+            data.WatchedAtLegacy = null;   // no se vuelve a escribir
+            foreach (var s in data.Scenes ?? new())
+                if (string.IsNullOrWhiteSpace(s.Source)) s.Source = "manual";
+        }
+
+        // Fechas a "yyyy-MM-dd", sin duplicados el mismo día, ascendente.
+        private static List<string> NormalizarFechas(IEnumerable<DateTime> fechas)
+        {
+            var set = new SortedSet<string>();
+            foreach (var d in fechas) set.Add(d.ToString("yyyy-MM-dd"));
+            return new List<string>(set);
         }
 
         // settings.json de la app: { "scene_bank": "X:\\CineReel\\scene_bank" }.
@@ -90,12 +118,15 @@ namespace MyCinema.Services
             var data = File.Exists(path)
                 ? JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path))
                 : new SceneBankFile();
+            MigrarV2(data);
 
             // La metadata de la película siempre se refresca (el rating puede
             // haber cambiado desde la última escena marcada).
-            data.SchemaVersion = 1;
+            data.SchemaVersion = 2;
             data.TmdbId = draft.TmdbId;
-            data.Title = draft.Title;
+            // El título del banco es el título para reels; solo se pisa con uno
+            // no vacío (SyncMovieMetadataAsync lo resuelve al original/inglés).
+            if (!string.IsNullOrWhiteSpace(draft.Title)) data.Title = draft.Title;
             data.Director = draft.Director ?? "";
             data.Year = draft.Year;
             data.File = (draft.FilePath ?? "").Replace('\\', '/');
@@ -103,7 +134,8 @@ namespace MyCinema.Services
             // escenas antes de puntuar, y ese 0 borraba el rating ya guardado.
             // La sincronización en firme la hace SyncMovieMetadataAsync.
             if (draft.Rating > 0) data.Rating = draft.Rating;
-            data.WatchedAt = draft.WatchedAt?.ToString("yyyy-MM-dd") ?? data.WatchedAt;
+            if (draft.Watchings != null && draft.Watchings.Count > 0)
+                data.Watchings = NormalizarFechas(draft.Watchings);
 
             string idAsignado = SiguienteId(data);
             data.Scenes.Add(new SceneBankScene
@@ -116,6 +148,7 @@ namespace MyCinema.Services
                 Intensity = Math.Clamp(draft.Intensity, 1, 5),
                 Note = string.IsNullOrWhiteSpace(draft.Note) ? null : draft.Note.Trim(),
                 IntroCandidate = draft.IntroCandidate,
+                Source = "manual",   // A2: la marca Jean a mano ([I]/[O])
                 LookOverride = null,
                 AudioPeak = false,
             });
@@ -138,7 +171,9 @@ namespace MyCinema.Services
         {
             var path = RutaEscenas(tmdbId);
             if (!File.Exists(path)) return null;
-            return JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path));
+            var m = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path));
+            MigrarV2(m);   // v1 en disco -> watchings/source en memoria
+            return m;
         }
 
         public async Task<List<SceneBankFile>> GetAllMoviesWithScenesAsync()
@@ -152,14 +187,21 @@ namespace MyCinema.Services
                 try
                 {
                     var m = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(f));
-                    if (m != null && m.Scenes.Count > 0) resultado.Add(m);
+                    if (m != null && m.Scenes.Count > 0) { MigrarV2(m); resultado.Add(m); }
                 }
                 catch { /* archivo corrupto: no rompe la vista global */ }
             }
             return resultado;
         }
 
-        public async Task<bool> SyncMovieMetadataAsync(int tmdbId, double? rating, DateTime? watchedAt)
+        // Empuja al banco lo que es autoridad de la BD (rating y fechas de
+        // visualización) y, si faltan, los metadatos de TMDB (A5) + el título
+        // para reels. Las escenas se marcan mientras se ve la película, cuando
+        // todavía no hay nota ni fecha; sin este empuje el banco se quedaba con
+        // el snapshot vacío. `watchings` viene de WatchEntry (todas las fechas).
+        // Devuelve false si la película aún no tiene escenas o si nada cambió.
+        public async Task<bool> SyncMovieMetadataAsync(
+            int tmdbId, double? rating, IEnumerable<DateTime> watchings)
         {
             var path = RutaEscenas(tmdbId);
             if (!File.Exists(path)) return false;   // sin escenas no hay nada que sincronizar
@@ -171,6 +213,7 @@ namespace MyCinema.Services
             }
             catch { return false; }                 // JSON corrupto: no empeoramos nada
             if (data == null) return false;
+            MigrarV2(data);
 
             bool cambio = false;
             if (rating.HasValue && Math.Abs(data.Rating - rating.Value) > 0.001)
@@ -178,13 +221,35 @@ namespace MyCinema.Services
                 data.Rating = rating.Value;
                 cambio = true;
             }
-            if (watchedAt.HasValue)
+            if (watchings != null)
             {
-                var fecha = watchedAt.Value.ToString("yyyy-MM-dd");
-                if (data.WatchedAt != fecha) { data.WatchedAt = fecha; cambio = true; }
+                var fechas = NormalizarFechas(watchings);
+                if (fechas.Count > 0 && !fechas.SequenceEqual(data.Watchings))
+                {
+                    data.Watchings = fechas;
+                    cambio = true;
+                }
             }
+
+            // Metadatos de TMDB solo si faltan (evita una llamada por cada clic
+            // de rating): géneros/keywords/idioma + título para reels (original,
+            // o inglés si el original no es alfabeto latino).
+            if (_movies != null && (data.Genres == null || data.Genres.Count == 0))
+            {
+                var meta = await _movies.GetMovieMetadataAsync(tmdbId);
+                if (meta != null)
+                {
+                    data.Genres = meta.Genres;
+                    data.Keywords = meta.Keywords;
+                    data.OriginalLanguage = meta.OriginalLanguage;
+                    if (!string.IsNullOrWhiteSpace(meta.ReelTitle)) data.Title = meta.ReelTitle;
+                    cambio = true;
+                }
+            }
+
             if (!cambio) return false;
 
+            data.SchemaVersion = 2;
             await ReintentarAsync(() =>
                 EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
             try { await RegenerarIndiceAsync(Path.Combine(SceneBankPath, "scenes")); }
@@ -201,6 +266,8 @@ namespace MyCinema.Services
 
             var escena = data?.Scenes.FirstOrDefault(s => s.Id == sceneId)
                 ?? throw new InvalidOperationException($"No existe la escena {sceneId} en el banco.");
+            MigrarV2(data);
+            data.SchemaVersion = 2;
 
             // Solo campos de enriquecimiento; in/out e id son intocables.
             escena.Tags = NormalizarTags(cambios.Tags);
@@ -232,6 +299,8 @@ namespace MyCinema.Services
 
             var escena = data?.Scenes.FirstOrDefault(s => s.Id == sceneId)
                 ?? throw new InvalidOperationException($"No existe la escena {sceneId} en el banco.");
+            MigrarV2(data);
+            data.SchemaVersion = 2;
 
             escena.In = FormatearTs(tsIn);
             escena.Out = FormatearTs(tsOut);
@@ -404,6 +473,7 @@ namespace MyCinema.Services
                 {
                     var m = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(f));
                     if (m == null) continue;
+                    MigrarV2(m);   // v1 en disco -> watchings en el índice
                     index.Movies.Add(new MoviesIndexEntry
                     {
                         TmdbId = m.TmdbId,
@@ -411,7 +481,10 @@ namespace MyCinema.Services
                         Year = m.Year,
                         Director = m.Director,
                         Rating = m.Rating,
-                        WatchedAt = m.WatchedAt,
+                        Genres = m.Genres,
+                        Keywords = m.Keywords,
+                        OriginalLanguage = m.OriginalLanguage,
+                        Watchings = m.Watchings,
                         SceneCount = m.Scenes.Count,
                         File = m.File,
                     });

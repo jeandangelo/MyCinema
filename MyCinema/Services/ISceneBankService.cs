@@ -1,4 +1,5 @@
 using MyCinema.Models;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -42,7 +43,7 @@ namespace MyCinema.Services
         // MIENTRAS se ve la película: en ese momento todavía no hay nota ni
         // fecha, y sin este empuje el banco se quedaba con el snapshot vacío.
         // Devuelve false si la película aún no tiene escenas o si nada cambió.
-        Task<bool> SyncMovieMetadataAsync(int tmdbId, double? rating, DateTime? watchedAt);
+        Task<bool> SyncMovieMetadataAsync(int tmdbId, double? rating, IEnumerable<DateTime> watchings);
 
         // Elimina una escena sin renumerar el resto. Si la película queda sin
         // escenas, se elimina su JSON (movies.json se regenera sin ella).

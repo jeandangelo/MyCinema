@@ -840,7 +840,7 @@ namespace MyCinema.Views
                     Year = int.TryParse(mainVm.SelectedMovie.Year, out int y) ? y : 0,
                     FilePath = local?.FilePath ?? mainVm.SelectedMovie.VideoUrl,
                     Rating = local?.UserRating ?? 0,
-                    WatchedAt = historial.Count > 0 ? historial[0].WatchedAt : null,
+                    Watchings = historial.ConvertAll(h => h.WatchedAt),
                     In = TimeSpan.FromMilliseconds(inMs),
                     Out = TimeSpan.FromMilliseconds(outMs),
                 });
@@ -1098,8 +1098,12 @@ namespace MyCinema.Views
                                 if (bankService != null)
                                 {
                                     var local = await dbService.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
+                                    // MarkAsWatched acaba de agregar el WatchEntry de hoy:
+                                    // pasamos TODAS las fechas al banco (watchings).
+                                    var hist = await dbService.GetWatchHistoryAsync(mainVm.SelectedMovie.Id);
                                     await bankService.SyncMovieMetadataAsync(
-                                        mainVm.SelectedMovie.Id, local?.UserRating, DateTime.Now);
+                                        mainVm.SelectedMovie.Id, local?.UserRating,
+                                        hist.ConvertAll(h => h.WatchedAt));
                                 }
                             }
                             catch { /* el banco puede estar inaccesible; la BD ya quedó bien */ }
