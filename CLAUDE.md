@@ -55,9 +55,17 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   (lo que tengo, `GetLibraryAsync`); Vistas/Diario = `IsWatched`
   (`GetWatchedAsync`, `VistasView`); Mi Lista = `IsWatchlist`. Antes
   `GetLibraryAsync` filtraba por `IsWatched` y mezclaba biblioteca con diario.
-- **Pendiente Bloque C**: C3 (captura I/O sin interrupción — descartar el
-  diálogo al completar par), C4 (etiquetador por lotes), C6 (asistente
-  "Crear reel"). Detalle y orden en `C:\Proyectos\CineReel\REQUERIMIENTOS_v2.md`.
+- **C3 (hecho)**: captura sin interrupción — `[O]` (MarcarOut) solo guarda el
+  corte y sigue; sin pausa ni SceneMarkerDialog (ese diálogo queda solo para
+  EDITAR desde el Banco). El etiquetado pasa a ser en lote.
+- **C4 (hecho)**: Etiquetador por lotes (`EtiquetadorView`/`EtiquetadorViewModel`)
+  — grilla con todas las escenas sin etiquetar, thumbnails vía `ThumbnailService`
+  (ffmpeg + caché en `%LOCALAPPDATA%\MyCinema\thumbs`), tags con autocomplete del
+  vocabulario cerrado, guardado por tarjeta. Botón "Etiquetador" en el header.
+- **Pendiente Bloque C**: C6 (asistente "Crear reel", pestaña de 6 pasos que
+  escribe el manifiesto en `scene_bank/manifests/`). C5 (sugerencias IA) es
+  opcional: interfaz preparada, sin la llamada. Detalle en
+  `C:\Proyectos\CineReel\REQUERIMIENTOS_v2.md`.
 
 ## Deudas conocidas
 - ✅ **API key de TMDB fuera del código** (commit `e138504`): vive en
