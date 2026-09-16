@@ -803,35 +803,24 @@ namespace MyCinema.Views
                 return;
             }
 
-            // Pausamos mientras el popup está abierto. El estado DialogoAbierto
-            // desarma el auto-ocultado: sin él, el tick del _activityTimer
-            // (que sigue vivo durante el ShowDialog modal) volvía a esconder
-            // el cursor global y dejaba el diálogo sin mouse en fullscreen.
-            bool estabaReproduciendo = _mediaPlayer.IsPlaying;
-            if (estabaReproduciendo)
-            {
-                _expectedPlaying = false;
-                _mediaPlayer.Pause();
-            }
-            CambiarEstadoCursor(EstadoCursor.DialogoAbierto);
+            // C3 — Captura sin interrupción: [O] SOLO guarda el corte (con tags
+            // vacíos, source:"manual") y sigue. Nada de pausar ni abrir diálogo:
+            // dos teclas son gratis, el diálogo es lo que saca de la película.
+            // El etiquetado se hace después, en lote, en el Etiquetador (C4).
+            long inMs = _sceneInMs;
+            _sceneInMs = -1;   // se consume el IN aunque el guardado falle luego
 
             var app = (App)Application.Current;
             var bank = app.GetService<MyCinema.Services.ISceneBankService>();
+            var db = app.GetService<MyCinema.Services.IDatabaseService>();
+            var movies = app.GetService<MyCinema.Services.IMovieService>();
 
             try
             {
-                // 1) El corte se guarda YA, con tags vacíos: es el dato caro
-                // (requiere estar viendo la película en el momento exacto).
-                // La etiqueta es enriquecimiento posterior opcional; cancelar
-                // el diálogo ya no pierde el corte.
-                var db = app.GetService<MyCinema.Services.IDatabaseService>();
-                var movies = app.GetService<MyCinema.Services.IMovieService>();
-
                 var local = await db.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
                 var historial = await db.GetWatchHistoryAsync(mainVm.SelectedMovie.Id);
                 string director = await movies.GetDirectorAsync(mainVm.SelectedMovie.Id);
 
-                long inMs = _sceneInMs;
                 string sceneId = await bank.AddSceneAsync(new MyCinema.Models.SceneDraft
                 {
                     TmdbId = mainVm.SelectedMovie.Id,
@@ -844,67 +833,13 @@ namespace MyCinema.Views
                     In = TimeSpan.FromMilliseconds(inMs),
                     Out = TimeSpan.FromMilliseconds(outMs),
                 });
-                _sceneInMs = -1;   // el corte ya está a salvo
 
-                // 2) Verificación y decisión: el diálogo permite ajustar el
-                // in/out con precisión, PROBAR el corte en el player, y recién
-                // ahí guardar — o descartar, que elimina el corte del banco.
-                var dialog = new SceneMarkerDialog(
-                    TimeSpan.FromMilliseconds(inMs),
-                    TimeSpan.FromMilliseconds(outMs),
-                    await bank.GetTagGroupsAsync(),
-                    tiempoActual: () => _mediaPlayer?.Time ?? 0,
-                    previsualizar: PrevisualizarCorte)
-                { Owner = window };
-
-                bool guardar = dialog.ShowDialog() == true;
-                _previewTimer.Stop();  // por si quedó una previsualización corriendo
-
-                if (guardar)
-                {
-                    if (dialog.TiemposCambiados)
-                        await bank.UpdateSceneTimingAsync(mainVm.SelectedMovie.Id, sceneId,
-                                                          dialog.InEditado, dialog.OutEditado);
-                    await bank.UpdateSceneAsync(mainVm.SelectedMovie.Id, sceneId,
-                        new MyCinema.Models.SceneEdit
-                        {
-                            Tags = dialog.TagsSeleccionados,
-                            Mood = dialog.Mood,
-                            Intensity = dialog.Intensidad,
-                            Note = dialog.Nota,
-                            IntroCandidate = dialog.CandidataIntro,
-                            LookOverride = dialog.LookOverride,
-                        });
-                    MostrarToast($"✅ Escena {sceneId} guardada: "
-                        + $"{FormatearMs((long)dialog.InEditado.TotalMilliseconds)} → "
-                        + $"{FormatearMs((long)dialog.OutEditado.TotalMilliseconds)}");
-                }
-                else
-                {
-                    // Descartar = borrar el corte que se guardó defensivamente
-                    // en el paso 1 (un crash a mitad del diálogo no lo pierde,
-                    // pero cancelar sí lo elimina de verdad).
-                    await bank.DeleteSceneAsync(mainVm.SelectedMovie.Id, sceneId);
-                    MostrarToast("🗑 Corte descartado");
-                }
+                MostrarToast($"✅ Escena {sceneId} guardada "
+                    + $"({FormatearMs(inMs)} → {FormatearMs(outMs)}) — etiquétala en el Etiquetador");
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"No se pudo guardar la escena:\n{ex.Message}",
-                    "Banco de escenas", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            finally
-            {
-                if (estabaReproduciendo)
-                {
-                    _expectedPlaying = true;
-                    _stallTicks = 0;
-                    _mediaPlayer.Play();
-                }
-                // Diálogo cerrado: cursor visible y auto-ocultado rearmado.
-                CambiarEstadoCursor(EstadoCursor.ControlesVisibles);
-                this.Focus();
-                Keyboard.Focus(this);
+                MostrarToast($"⚠ No se pudo guardar la escena: {ex.Message}");
             }
         }
 
