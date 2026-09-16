@@ -8,7 +8,8 @@ namespace MyCinema.Services
     {
         Task<LocalMovie> GetMovieByTmdbIdAsync(int tmdbId);
         Task<List<LocalMovie>> GetWatchlistAsync();
-        Task<List<LocalMovie>> GetLibraryAsync();
+        Task<List<LocalMovie>> GetLibraryAsync();   // "lo que tengo" (FilePath != null)
+        Task<List<LocalMovie>> GetWatchedAsync();   // "lo que vi" (IsWatched) — diario
         Task SaveMovieAsync(LocalMovie movie);
         Task<LocalMovie> GetMovieAsync(int id);
 

@@ -1,0 +1,49 @@
+using MyCinema.Core;
+using MyCinema.Models;
+using MyCinema.Services;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+
+namespace MyCinema.ViewModels
+{
+    // VISTAS / DIARIO (C1): "lo que VI" — historial de películas marcadas como
+    // vistas (IsWatched), con o sin archivo. Es una de las tres pantallas que
+    // el contrato separa: Biblioteca (tengo) / Vistas (vi) / Mi Lista (quiero).
+    public class VistasViewModel : ViewModelBase
+    {
+        private readonly IDatabaseService _databaseService;
+        private readonly INavigationService _navigation;
+        private readonly MainViewModel _mainViewModel;
+
+        public ObservableCollection<Movie> WatchedMovies { get; } = new ObservableCollection<Movie>();
+
+        public RelayCommand GoBackCommand { get; }
+        public RelayCommand SelectMovieCommand { get; }
+
+        public VistasViewModel(IDatabaseService databaseService, INavigationService navigation, MainViewModel mainViewModel)
+        {
+            _databaseService = databaseService;
+            _navigation = navigation;
+            _mainViewModel = mainViewModel;
+
+            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
+            SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
+
+            _ = LoadAsync();
+        }
+
+        private async Task LoadAsync()
+        {
+            var rows = await _databaseService.GetWatchedAsync();
+            WatchedMovies.Clear();
+            foreach (var r in rows) WatchedMovies.Add(r.ToMovie());
+        }
+
+        private void OnMovieSelected(Movie movie)
+        {
+            if (movie == null) return;
+            _mainViewModel.SelectedMovie = movie;
+            _navigation.NavigateTo<MovieDetailViewModel>();
+        }
+    }
+}

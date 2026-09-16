@@ -30,8 +30,8 @@
             </Button>
 
             <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="MI BIBLIOTECA (VISTAS)" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock Text="Historial de películas completadas" Foreground="Gray" FontSize="16" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                <TextBlock Text="MI BIBLIOTECA" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Películas con archivo vinculado (lo que tenés)" Foreground="Gray" FontSize="16" HorizontalAlignment="Center" Margin="0,5,0,0"/>
             </StackPanel>
         </Grid>
 
@@ -58,9 +58,9 @@
                                     <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
                                 </Border>
 
-                                <Border Background="#AA4CAF50" VerticalAlignment="Top" HorizontalAlignment="Right" 
-                                        CornerRadius="0,0,0,8" Padding="8,4">
-                                    <materialDesign:PackIcon Kind="CheckBold" Foreground="White" Width="16" Height="16"/>
+                                <Border Background="#AA2196F3" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                        CornerRadius="0,0,0,8" Padding="8,4" ToolTip="Archivo vinculado">
+                                    <materialDesign:PackIcon Kind="Harddisk" Foreground="White" Width="16" Height="16"/>
                                 </Border>
                             </Grid>
                         </Button>
@@ -81,7 +81,7 @@
                 </Style>
             </StackPanel.Style>
             <materialDesign:PackIcon Kind="MovieOff" Width="60" Height="60" Foreground="#333" HorizontalAlignment="Center"/>
-            <TextBlock Text="Aún no has visto ninguna película" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
+            <TextBlock Text="No tenés películas con archivo vinculado" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
         </StackPanel>
     </Grid>
 </UserControl>

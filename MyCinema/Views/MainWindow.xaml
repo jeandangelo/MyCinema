@@ -35,6 +35,10 @@
             <views:LibraryView />
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type viewmodels:VistasViewModel}">
+            <views:VistasView />
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type viewmodels:SceneBankViewModel}">
             <views:SceneBankView />
         </DataTemplate>
@@ -97,7 +101,12 @@
                 </Button>
                 <Button Command="{Binding NavigateLibraryCommand}"
                     Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca">
+                    Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca (lo que tengo)">
+                    <materialDesign:PackIcon Kind="VideoVintage" Foreground="White" Width="28" Height="28"/>
+                </Button>
+                <Button Command="{Binding NavigateVistasCommand}"
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="Transparent" BorderBrush="Transparent" ToolTip="Vistas / Diario">
                     <materialDesign:PackIcon Kind="History" Foreground="White" Width="28" Height="28"/>
                 </Button>
                 <Button Command="{Binding SwitchProfileCommand}"

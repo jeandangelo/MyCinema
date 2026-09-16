@@ -1,0 +1,87 @@
+<UserControl x:Class="MyCinema.Views.VistasView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d" d:DesignHeight="720" d:DesignWidth="1280"
+             Background="#101010">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="30">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Command="{Binding GoBackCommand}"
+                 Style="{StaticResource MaterialDesignFloatingActionButton}"
+                 Background="#333" BorderThickness="0" Width="50" Height="50"
+                 HorizontalAlignment="Left">
+            </Button>
+
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="VISTAS" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="Diario de películas que viste (con o sin archivo)" Foreground="Gray" FontSize="16" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="30,0,30,30">
+            <ItemsControl ItemsSource="{Binding WatchedMovies}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource MovieCard}"
+                            Command="{Binding DataContext.SelectMovieCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            CommandParameter="{Binding}"
+                            Width="160" Height="240" Margin="15">
+
+                            <Grid>
+                                <TextBlock Text="{Binding Title}" Foreground="Gray" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                           TextWrapping="Wrap" TextAlignment="Center" Margin="5"/>
+
+                                <Border CornerRadius="4" ClipToBounds="True" Background="#1A1A1A">
+                                    <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                </Border>
+
+                                <Border Background="#AA4CAF50" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                        CornerRadius="0,0,0,8" Padding="8,4" ToolTip="Vista">
+                                    <materialDesign:PackIcon Kind="CheckBold" Foreground="White" Width="16" Height="16"/>
+                                </Border>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding WatchedMovies.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <materialDesign:PackIcon Kind="MovieOff" Width="60" Height="60" Foreground="#333" HorizontalAlignment="Center"/>
+            <TextBlock Text="Aún no marcaste ninguna película como vista" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -34,6 +34,7 @@ namespace MyCinema
             services.AddTransient<MovieDetailViewModel>();
             services.AddTransient<PlayerViewModel>();
             services.AddTransient<LibraryViewModel>();
+            services.AddTransient<VistasViewModel>();
             services.AddTransient<SceneBankViewModel>();
 
 

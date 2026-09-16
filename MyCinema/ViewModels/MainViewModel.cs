@@ -82,6 +82,7 @@ namespace MyCinema.ViewModels
         public RelayCommand NavigateHomeCommand { get; }
         public RelayCommand SwitchProfileCommand { get; }
         public RelayCommand NavigateLibraryCommand { get; }
+        public RelayCommand NavigateVistasCommand { get; }
         public RelayCommand NavigateSceneBankCommand { get; }
 
         public MainViewModel(INavigationService nav, ISessionService session)
@@ -114,6 +115,12 @@ namespace MyCinema.ViewModels
                 IsHeaderVisible = true;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<LibraryViewModel>();
+            });
+
+            NavigateVistasCommand = new RelayCommand(o => {
+                IsHeaderVisible = true;
+                SearchText = string.Empty;
+                Navigation.NavigateTo<VistasViewModel>();
             });
 
             NavigateSceneBankCommand = new RelayCommand(o => {

@@ -183,7 +183,20 @@ namespace MyCinema.Services
                             .ToListAsync();
         }
 
+        // BIBLIOTECA = "lo que TENGO" (C1): películas con archivo vinculado, se
+        // vean o no. Antes filtraba por IsWatched, que es otra pregunta (¿la vi?)
+        // y mezclaba biblioteca con diario.
         public async Task<List<LocalMovie>> GetLibraryAsync()
+        {
+            await Init();
+            return await _database.Table<LocalMovie>()
+                            .Where(m => m.FilePath != null && m.FilePath != "")
+                            .ToListAsync();
+        }
+
+        // VISTAS / DIARIO = "lo que VI" (C1): historial de películas marcadas
+        // como vistas, con o sin archivo. Independiente de la Biblioteca.
+        public async Task<List<LocalMovie>> GetWatchedAsync()
         {
             await Init();
             return await _database.Table<LocalMovie>()
