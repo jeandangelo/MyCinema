@@ -99,7 +99,10 @@ namespace MyCinema.Services
             data.Director = draft.Director ?? "";
             data.Year = draft.Year;
             data.File = (draft.FilePath ?? "").Replace('\\', '/');
-            data.Rating = draft.Rating;
+            // El rating SOLO se pisa con un valor real: lo habitual es marcar
+            // escenas antes de puntuar, y ese 0 borraba el rating ya guardado.
+            // La sincronización en firme la hace SyncMovieMetadataAsync.
+            if (draft.Rating > 0) data.Rating = draft.Rating;
             data.WatchedAt = draft.WatchedAt?.ToString("yyyy-MM-dd") ?? data.WatchedAt;
 
             string idAsignado = SiguienteId(data);
@@ -154,6 +157,39 @@ namespace MyCinema.Services
                 catch { /* archivo corrupto: no rompe la vista global */ }
             }
             return resultado;
+        }
+
+        public async Task<bool> SyncMovieMetadataAsync(int tmdbId, double? rating, DateTime? watchedAt)
+        {
+            var path = RutaEscenas(tmdbId);
+            if (!File.Exists(path)) return false;   // sin escenas no hay nada que sincronizar
+
+            SceneBankFile data;
+            try
+            {
+                data = JsonSerializer.Deserialize<SceneBankFile>(await File.ReadAllTextAsync(path));
+            }
+            catch { return false; }                 // JSON corrupto: no empeoramos nada
+            if (data == null) return false;
+
+            bool cambio = false;
+            if (rating.HasValue && Math.Abs(data.Rating - rating.Value) > 0.001)
+            {
+                data.Rating = rating.Value;
+                cambio = true;
+            }
+            if (watchedAt.HasValue)
+            {
+                var fecha = watchedAt.Value.ToString("yyyy-MM-dd");
+                if (data.WatchedAt != fecha) { data.WatchedAt = fecha; cambio = true; }
+            }
+            if (!cambio) return false;
+
+            await ReintentarAsync(() =>
+                EscribirAtomicoAsync(path, JsonSerializer.Serialize(data, _json)));
+            try { await RegenerarIndiceAsync(Path.Combine(SceneBankPath, "scenes")); }
+            catch { /* índice derivado: se regenera en la próxima escritura */ }
+            return true;
         }
 
         public async Task UpdateSceneAsync(int tmdbId, string sceneId, SceneEdit cambios)

@@ -14,6 +14,8 @@ namespace MyCinema.ViewModels
     public class SceneBankViewModel : ViewModelBase
     {
         public const string FiltroTodos = "(todos los tags)";
+        public const string FiltroTodasFechas = "(todas las fechas)";
+        public const string FiltroSinFecha = "(sin fecha)";
 
         private readonly ISceneBankService _sceneBank;
         private readonly IDatabaseService _databaseService;
@@ -25,12 +27,23 @@ namespace MyCinema.ViewModels
 
         public ObservableCollection<SceneListItem> Escenas { get; } = new();
         public ObservableCollection<string> TagsDisponibles { get; } = new();
+        public ObservableCollection<string> PeriodosDisponibles { get; } = new();
 
         private string _tagFiltro = FiltroTodos;
         public string TagFiltro
         {
             get => _tagFiltro;
             set { if (SetProperty(ref _tagFiltro, value)) AplicarFiltro(); }
+        }
+
+        // Filtro por mes de visualización de la PELÍCULA ("2026-08"). Es el
+        // que arma el reel del mes: antes había que anotar cada escena con
+        // una nota tipo "reel agosto" para poder reencontrarla.
+        private string _periodoFiltro = FiltroTodasFechas;
+        public string PeriodoFiltro
+        {
+            get => _periodoFiltro;
+            set { if (SetProperty(ref _periodoFiltro, value)) AplicarFiltro(); }
         }
 
         private bool _soloSinEtiquetar;
@@ -80,9 +93,22 @@ namespace MyCinema.ViewModels
                         TmdbId = p.TmdbId,
                         MovieTitle = $"{p.Title} ({p.Year})",
                         FilePath = p.File,
+                        WatchedAt = p.WatchedAt,
+                        Rating = p.Rating,
                         Scene = s,
                     }))
                     .ToList();
+
+                // Meses realmente presentes en el banco, del más reciente al
+                // más viejo. "(sin fecha)" solo aparece si hay escenas huérfanas
+                // de fecha: es la bandeja de lo que falta sincronizar.
+                var meses = _todas.Select(i => i.Periodo).Where(p => p != null)
+                                  .Distinct().OrderByDescending(p => p).ToList();
+                PeriodosDisponibles.Clear();
+                PeriodosDisponibles.Add(FiltroTodasFechas);
+                foreach (var m in meses) PeriodosDisponibles.Add(m);
+                if (_todas.Any(i => i.Periodo == null)) PeriodosDisponibles.Add(FiltroSinFecha);
+                if (!PeriodosDisponibles.Contains(PeriodoFiltro)) _periodoFiltro = FiltroTodasFechas;
 
                 // El filtro ofrece los tags EN USO (no todo el vocabulario):
                 // filtrar por un tag sin escenas daría siempre lista vacía.
@@ -107,11 +133,16 @@ namespace MyCinema.ViewModels
             {
                 if (SoloSinEtiquetar && !item.SinEtiquetar) continue;
                 if (TagFiltro != FiltroTodos && !item.Scene.Tags.Contains(TagFiltro)) continue;
+                if (PeriodoFiltro == FiltroSinFecha && item.Periodo != null) continue;
+                if (PeriodoFiltro != FiltroTodasFechas && PeriodoFiltro != FiltroSinFecha
+                    && item.Periodo != PeriodoFiltro) continue;
                 Escenas.Add(item);
             }
 
             int sinEtiquetar = _todas.Count(i => i.SinEtiquetar);
-            Resumen = $"{Escenas.Count} de {_todas.Count} escenas · {sinEtiquetar} sin etiquetar";
+            int sinFecha = _todas.Count(i => i.Periodo == null);
+            Resumen = $"{Escenas.Count} de {_todas.Count} escenas · {sinEtiquetar} sin etiquetar"
+                    + (sinFecha > 0 ? $" · {sinFecha} sin fecha de visualización" : "");
         }
 
         // Reproducir la escena haciendo seek al in. La película se resuelve

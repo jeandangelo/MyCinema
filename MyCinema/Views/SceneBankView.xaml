@@ -45,6 +45,12 @@
             <ComboBox ItemsSource="{Binding TagsDisponibles}"
                       SelectedItem="{Binding TagFiltro, Mode=TwoWay}"
                       MinWidth="220" Foreground="White" VerticalAlignment="Center"/>
+            <TextBlock Text="Vistas en:" Foreground="Gray" FontWeight="Bold"
+                       VerticalAlignment="Center" Margin="30,0,10,0"/>
+            <ComboBox ItemsSource="{Binding PeriodosDisponibles}"
+                      SelectedItem="{Binding PeriodoFiltro, Mode=TwoWay}"
+                      MinWidth="170" Foreground="White" VerticalAlignment="Center"
+                      ToolTip="Mes en que se vio la película (fecha del banco)"/>
             <CheckBox Content="Solo sin etiquetar"
                       IsChecked="{Binding SoloSinEtiquetar, Mode=TwoWay}"
                       Foreground="#FF9800" FontWeight="Bold"
@@ -88,6 +94,11 @@
                                         <TextBlock Text="{Binding IntensidadDisplay}" Foreground="#BBB" Margin="16,0,0,0"/>
                                         <TextBlock Text="{Binding MoodDisplay}" Foreground="#E50914"
                                                    FontStyle="Italic" Margin="16,0,0,0"/>
+                                        <TextBlock Text="{Binding FechaDisplay}" Foreground="#777"
+                                                   Margin="16,0,0,0"
+                                                   ToolTip="Fecha de visualización de la película"/>
+                                        <TextBlock Text="{Binding RatingDisplay}" Foreground="#00E054"
+                                                   FontWeight="Bold" Margin="12,0,0,0"/>
                                     </StackPanel>
 
                                     <TextBlock Text="{Binding TagsDisplay}" Foreground="#888" Margin="0,4,0,0"/>

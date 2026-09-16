@@ -12,6 +12,17 @@ namespace MyCinema.ViewModels
         public string FilePath { get; init; }     // ruta del archivo según el banco
         public SceneBankScene Scene { get; init; }
 
+        // Metadata de la PELÍCULA dueña de la escena: la vista global filtra
+        // por ella ("las que vi en agosto") sin anotar cada escena a mano.
+        public string WatchedAt { get; init; }    // "yyyy-MM-dd" o null
+        public double Rating { get; init; }
+
+        // "yyyy-MM" para agrupar por mes de visualización; null si no hay fecha.
+        public string Periodo => WatchedAt != null && WatchedAt.Length >= 7
+            ? WatchedAt.Substring(0, 7) : null;
+        public string FechaDisplay => string.IsNullOrEmpty(WatchedAt) ? "sin fecha" : WatchedAt;
+        public string RatingDisplay => Rating > 0 ? $"★ {Rating:0.#}" : "";
+
         public string Rango => $"{Scene.In} → {Scene.Out}";
         public bool SinEtiquetar => Scene.Tags.Count == 0;
         public string TagsDisplay => string.Join("  ·  ", Scene.Tags);

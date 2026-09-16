@@ -37,6 +37,13 @@ namespace MyCinema.Services
         // del enriquecimiento; el id nunca cambia). Falla si out <= in.
         Task UpdateSceneTimingAsync(int tmdbId, string sceneId, TimeSpan tsIn, TimeSpan tsOut);
 
+        // Empuja rating y fecha de visualización desde la BD (su autoridad)
+        // hacia el JSON de la película. Necesario porque las escenas se marcan
+        // MIENTRAS se ve la película: en ese momento todavía no hay nota ni
+        // fecha, y sin este empuje el banco se quedaba con el snapshot vacío.
+        // Devuelve false si la película aún no tiene escenas o si nada cambió.
+        Task<bool> SyncMovieMetadataAsync(int tmdbId, double? rating, DateTime? watchedAt);
+
         // Elimina una escena sin renumerar el resto. Si la película queda sin
         // escenas, se elimina su JSON (movies.json se regenera sin ella).
         Task DeleteSceneAsync(int tmdbId, string sceneId);

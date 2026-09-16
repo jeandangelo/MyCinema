@@ -39,8 +39,7 @@ namespace MyCinema.ViewModels
             {
                 if (!SetProperty(ref _userRating, value)) return;
                 OnPropertyChanged(nameof(UserRatingDisplay));
-                _ = _databaseService.SetRatingAsync(
-                        SelectedMovie.Id, value > 0 ? value : (double?)null);
+                _ = GuardarRatingAsync(value);
             }
         }
 
@@ -165,6 +164,8 @@ namespace MyCinema.ViewModels
                             TmdbId = banco.TmdbId,
                             MovieTitle = banco.Title,
                             FilePath = banco.File,
+                            WatchedAt = banco.WatchedAt,
+                            Rating = banco.Rating,
                             Scene = s,
                         });
                 HasScenes = Scenes.Count > 0;
@@ -242,6 +243,21 @@ namespace MyCinema.ViewModels
             {
                 IsFileLinked = false;
             }
+        }
+
+        // La BD es la autoridad del rating; el banco de escenas es un espejo.
+        // Empujarlo aquí evita escribir la nota a mano en el JSON: se puntúa
+        // DESPUÉS de ver la película, cuando las escenas ya quedaron marcadas
+        // con rating 0.
+        private async Task GuardarRatingAsync(double valor)
+        {
+            double? rating = valor > 0 ? valor : (double?)null;
+            await _databaseService.SetRatingAsync(SelectedMovie.Id, rating);
+            try
+            {
+                await _sceneBank.SyncMovieMetadataAsync(SelectedMovie.Id, rating ?? 0, null);
+            }
+            catch { /* banco inaccesible: la BD ya guardó; se sincroniza al próximo cambio */ }
         }
 
         // Carga inicial del rating sin disparar el guardado (setter directo al campo).
