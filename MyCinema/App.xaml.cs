@@ -25,6 +25,7 @@ namespace MyCinema
             services.AddSingleton<IDialogService, DialogService>();
             services.AddSingleton<ISessionService, SessionService>();
             services.AddSingleton<ISceneBankService, SceneBankService>();
+            services.AddSingleton<IThumbnailService, ThumbnailService>();
 
             services.AddSingleton<MainViewModel>();
             services.AddSingleton<HomeViewModel>();
@@ -36,6 +37,7 @@ namespace MyCinema
             services.AddTransient<LibraryViewModel>();
             services.AddTransient<VistasViewModel>();
             services.AddTransient<SceneBankViewModel>();
+            services.AddTransient<EtiquetadorViewModel>();
 
 
             services.AddSingleton<Func<Type, ViewModelBase>>(provider =>

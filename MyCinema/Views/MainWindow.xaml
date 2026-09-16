@@ -43,6 +43,10 @@
             <views:SceneBankView />
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type viewmodels:EtiquetadorViewModel}">
+            <views:EtiquetadorView />
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type viewmodels:ProfileSelectionViewModel}">
             <views:ProfileSelectionView />
         </DataTemplate>
@@ -98,6 +102,11 @@
                     Style="{StaticResource MaterialDesignFloatingActionButton}"
                     Background="Transparent" BorderBrush="Transparent" ToolTip="Banco de escenas">
                     <materialDesign:PackIcon Kind="Filmstrip" Foreground="White" Width="28" Height="28"/>
+                </Button>
+                <Button Command="{Binding NavigateEtiquetadorCommand}"
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="Transparent" BorderBrush="Transparent" ToolTip="Etiquetador (escenas sin etiquetar)">
+                    <materialDesign:PackIcon Kind="TagMultiple" Foreground="White" Width="28" Height="28"/>
                 </Button>
                 <Button Command="{Binding NavigateLibraryCommand}"
                     Style="{StaticResource MaterialDesignFloatingActionButton}"

@@ -1,0 +1,169 @@
+<UserControl x:Class="MyCinema.Views.EtiquetadorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d" d:DesignHeight="720" d:DesignWidth="1280"
+             Background="#101010">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Encabezado -->
+        <Grid Grid.Row="0" Margin="30,30,30,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button Command="{Binding GoBackCommand}"
+                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                    Background="#333" BorderThickness="0" Width="50" Height="50"
+                    HorizontalAlignment="Left">
+                <materialDesign:PackIcon Kind="ArrowLeft" Width="26" Height="26" Foreground="White"/>
+            </Button>
+            <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="ETIQUETADOR" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Resumen}" Foreground="Gray" FontSize="16" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Grilla de tarjetas -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="30,0,30,30">
+            <ItemsControl ItemsSource="{Binding Pendientes}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" HorizontalAlignment="Left"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#1A1A1A" CornerRadius="8" Margin="10" Padding="0"
+                                Width="320">
+                            <StackPanel>
+                                <!-- Thumbnail (placeholder si aún no está) -->
+                                <Grid Height="180">
+                                    <Border Background="#0D0D0D" CornerRadius="8,8,0,0">
+                                        <materialDesign:PackIcon Kind="ImageOutline" Width="48" Height="48"
+                                                                 Foreground="#333"
+                                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <Border CornerRadius="8,8,0,0" ClipToBounds="True">
+                                        <Image Source="{Binding ThumbnailPath}" Stretch="UniformToFill"/>
+                                    </Border>
+                                    <Button Command="{Binding DataContext.PreviewCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource MaterialDesignIconButton}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                            ToolTip="Previsualizar la escena">
+                                        <materialDesign:PackIcon Kind="Play" Foreground="#E50914" Width="28" Height="28"/>
+                                    </Button>
+                                </Grid>
+
+                                <StackPanel Margin="12,8,12,12">
+                                    <TextBlock Text="{Binding MovieTitle}" Foreground="White" FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Rango}" Foreground="#888" FontFamily="Consolas" FontSize="11" Margin="0,2,0,8"/>
+
+                                    <!-- Chips de tags -->
+                                    <ItemsControl ItemsSource="{Binding Tags}" Margin="0,0,0,4">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#2A3B4D" CornerRadius="10" Padding="8,2" Margin="0,0,4,4">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding}" Foreground="#CFE3F7" FontSize="12" VerticalAlignment="Center"/>
+                                                        <Button Command="{Binding DataContext.QuitarTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}"
+                                                                Background="Transparent" BorderThickness="0" Padding="2,0,0,0"
+                                                                Cursor="Hand" ToolTip="Quitar tag">
+                                                            <materialDesign:PackIcon Kind="Close" Width="12" Height="12" Foreground="#8FB6DC"/>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Input de tag con autocomplete (vocabulario cerrado) -->
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox IsEditable="True" IsTextSearchEnabled="True"
+                                                  ItemsSource="{Binding Vocabulario}"
+                                                  Text="{Binding NuevoTag, UpdateSourceTrigger=PropertyChanged}"
+                                                  Foreground="White" materialDesign:HintAssist.Hint="tag...">
+                                            <ComboBox.InputBindings>
+                                                <KeyBinding Key="Return" Command="{Binding AgregarTagCommand}"/>
+                                            </ComboBox.InputBindings>
+                                        </ComboBox>
+                                        <Button Grid.Column="1" Command="{Binding AgregarTagCommand}"
+                                                Style="{StaticResource MaterialDesignIconButton}" ToolTip="Agregar tag">
+                                            <materialDesign:PackIcon Kind="Plus" Foreground="#4CAF50" Width="22" Height="22"/>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Mood / intensidad -->
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding Mood, UpdateSourceTrigger=PropertyChanged}"
+                                                 Foreground="White" materialDesign:HintAssist.Hint="mood"
+                                                 VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <materialDesign:PackIcon Kind="Fire" Foreground="#FF7043" Width="18" Height="18" VerticalAlignment="Center"/>
+                                            <ComboBox ItemsSource="{Binding Intensidades}" SelectedItem="{Binding Intensidad}"
+                                                      Foreground="White" MinWidth="48" Margin="4,0,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBox Text="{Binding Nota, UpdateSourceTrigger=PropertyChanged}"
+                                             Foreground="White" materialDesign:HintAssist.Hint="nota"
+                                             TextWrapping="Wrap" Margin="0,0,0,6"/>
+
+                                    <CheckBox Content="Candidata a intro" IsChecked="{Binding CandidataIntro}"
+                                              Foreground="#00E054" Margin="0,0,0,8"/>
+
+                                    <Button Command="{Binding DataContext.GuardarCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource MaterialDesignRaisedButton}"
+                                            Background="#4CAF50" BorderBrush="#4CAF50" HorizontalAlignment="Stretch">
+                                        <StackPanel Orientation="Horizontal">
+                                            <materialDesign:PackIcon Kind="Check" Width="20" Height="20" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Guardar" Margin="6,0,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Estado vacío -->
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Pendientes.Count}" Value="0">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <materialDesign:PackIcon Kind="TagCheckOutline" Width="60" Height="60" Foreground="#333" HorizontalAlignment="Center"/>
+            <TextBlock Text="No hay escenas sin etiquetar" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

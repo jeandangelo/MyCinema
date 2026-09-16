@@ -84,6 +84,7 @@ namespace MyCinema.ViewModels
         public RelayCommand NavigateLibraryCommand { get; }
         public RelayCommand NavigateVistasCommand { get; }
         public RelayCommand NavigateSceneBankCommand { get; }
+        public RelayCommand NavigateEtiquetadorCommand { get; }
 
         public MainViewModel(INavigationService nav, ISessionService session)
         {
@@ -127,6 +128,12 @@ namespace MyCinema.ViewModels
                 IsHeaderVisible = true;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<SceneBankViewModel>();
+            });
+
+            NavigateEtiquetadorCommand = new RelayCommand(o => {
+                IsHeaderVisible = true;
+                SearchText = string.Empty;
+                Navigation.NavigateTo<EtiquetadorViewModel>();
             });
 
             // NOTA: navegación inicial en App.xaml.cs -> OnStartup
