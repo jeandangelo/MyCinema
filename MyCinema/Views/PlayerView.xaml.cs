@@ -21,6 +21,12 @@ namespace MyCinema.Views
         private long _totalLengthMs = 0;
         private long _pendingSeekMs = 0;
         private bool _seekApplied = false;
+        // Reanudación robusta: setear Time una sola vez (en LengthChanged) a
+        // veces se pierde si VLC todavía no era "seekable" con el buffer de 8s
+        // de rclone -> la película arrancaba en 0. Verificamos que el salto
+        // haya caído y lo reintentamos hasta confirmarlo.
+        private bool _seekConfirmed = false;
+        private int _seekRetries = 0;
         private bool _isCerrando = false;
         private string _movieUrlPendiente;
 
@@ -156,7 +162,11 @@ namespace MyCinema.Views
                 if (string.IsNullOrWhiteSpace(vm.MovieUrl)) return;
 
                 if (vm.StartAtSeconds > 5)
+                {
                     _pendingSeekMs = (long)(vm.StartAtSeconds * 1000);
+                    _seekConfirmed = false;
+                    _seekRetries = 0;
+                }
 
                 _movieUrlPendiente = vm.MovieUrl;
 
@@ -325,6 +335,8 @@ namespace MyCinema.Views
 
             _totalLengthMs = 0;
             _seekApplied = false;
+            _seekConfirmed = false;
+            _seekRetries = 0;
             _pendingSeekMs = t;
             _lastTimeMs = -1;
             _stallTicks = 0;
@@ -513,6 +525,27 @@ namespace MyCinema.Views
                 LblCurrentTime.Text = TimeSpan.FromMilliseconds(timeMs).ToString(@"hh\:mm\:ss");
                 if (_totalLengthMs > 0)
                     LblTotalTime.Text = TimeSpan.FromMilliseconds(_totalLengthMs).ToString(@"hh\:mm\:ss");
+            }
+
+            // Reanudación robusta: confirmar que el salto de reanudación cayó y,
+            // si no (VLC lo descartó por no estar seekable a tiempo), reintentar.
+            // Sin esto, un seek perdido dejaba la película corriendo desde 0.
+            if (_pendingSeekMs > 0 && !_seekConfirmed && !_isDraggingSlider
+                && _seekDeltaMs == 0 && _mediaPlayer.IsPlaying)
+            {
+                if (timeMs >= _pendingSeekMs - 1500)
+                {
+                    _seekConfirmed = true;   // llegó al punto: reanudación lograda
+                    _pendingSeekMs = 0;
+                    _seekRetries = 0;
+                }
+                else if (_mediaPlayer.IsSeekable && timeMs < _pendingSeekMs - 3000
+                         && _seekRetries < 10)
+                {
+                    _seekRetries++;          // el salto no tomó: reintentar
+                    _mediaPlayer.Time = _pendingSeekMs;
+                    _stallTicks = 0;
+                }
             }
 
             // Watchdog: tiempo congelado cuando deberíamos estar reproduciendo.
@@ -900,6 +933,10 @@ namespace MyCinema.Views
             if (_totalLengthMs > 0) target = Math.Min(target, Math.Max(0, _totalLengthMs - 2000));
             _seekDeltaMs = 0;
             _stallTicks = 0;      // un seek legítimo no debe contar como cuelgue
+            // Un salto manual manda: cancela la reanudación pendiente para que
+            // el reintento no te devuelva al punto guardado.
+            _pendingSeekMs = 0;
+            _seekConfirmed = true;
             _mediaPlayer.Time = target;
         }
 
@@ -1004,6 +1041,9 @@ namespace MyCinema.Views
             if (_mediaPlayer != null)
             {
                 _stallTicks = 0;  // darle aire al buffer tras el salto
+                // Salto manual: cancela la reanudación pendiente (ver SeekTimer_Tick).
+                _pendingSeekMs = 0;
+                _seekConfirmed = true;
                 _mediaPlayer.Position = (float)TimeSlider.Value;
             }
         }
@@ -1047,6 +1087,22 @@ namespace MyCinema.Views
                         {
                             await dbService.MarkAsWatchedAsync(mainVm.SelectedMovie.Id);
                             await dbService.SaveProgressAsync(mainVm.SelectedMovie.Id, 0); // sale de "Continuar viendo"
+
+                            // La fecha de visualización es el dato con el que CineReel
+                            // arma el reel del mes: se empuja al banco en ESTE momento,
+                            // no en el del marcado de escenas (que ocurre antes).
+                            try
+                            {
+                                var bankService = ((App)Application.Current)
+                                    .GetService<MyCinema.Services.ISceneBankService>();
+                                if (bankService != null)
+                                {
+                                    var local = await dbService.GetMovieByTmdbIdAsync(mainVm.SelectedMovie.Id);
+                                    await bankService.SyncMovieMetadataAsync(
+                                        mainVm.SelectedMovie.Id, local?.UserRating, DateTime.Now);
+                                }
+                            }
+                            catch { /* el banco puede estar inaccesible; la BD ya quedó bien */ }
                         }
                         else
                         {
