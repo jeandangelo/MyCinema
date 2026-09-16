@@ -43,6 +43,22 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
 - tags.json es v2 (grupos funcion/contenido/estetica); migración automática
   desde v1 al leer. Ver SCHEMA.md en el repo CineReel (fuente de verdad).
 
+## Contrato v2 y tres pantallas (sep-2026, REQUERIMIENTOS_v2 Bloque C)
+- **Banco en schema_version 2**: `watched_at` → `watchings` (todas las fechas
+  desde `WatchEntry`); `source` por escena ("manual"|"auto"); metadatos de
+  película `genres`/`keywords`/`original_language` (TMDB, nivel obra). El
+  `title` del banco es el **título para reels**: `original_title`, o el inglés
+  si el original no es alfabeto latino (霍元甲 → Fearless). Todo se resuelve en
+  `MovieService.GetMovieMetadataAsync` y lo empuja `SyncMovieMetadataAsync`
+  (al puntuar y al marcar como vista). Migración v1→v2 al leer (`MigrarV2`).
+- **Tres preguntas, tres pantallas (C1)**: Biblioteca = `FilePath != null`
+  (lo que tengo, `GetLibraryAsync`); Vistas/Diario = `IsWatched`
+  (`GetWatchedAsync`, `VistasView`); Mi Lista = `IsWatchlist`. Antes
+  `GetLibraryAsync` filtraba por `IsWatched` y mezclaba biblioteca con diario.
+- **Pendiente Bloque C**: C3 (captura I/O sin interrupción — descartar el
+  diálogo al completar par), C4 (etiquetador por lotes), C6 (asistente
+  "Crear reel"). Detalle y orden en `C:\Proyectos\CineReel\REQUERIMIENTOS_v2.md`.
+
 ## Deudas conocidas
 - ✅ **API key de TMDB fuera del código** (commit `e138504`): vive en
   `appsettings.local.json` (ignorado por git), la lee `Core/AppConfig` y
