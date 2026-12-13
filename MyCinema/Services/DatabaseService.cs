@@ -119,6 +119,21 @@ namespace MyCinema.Services
             }
         }
 
+        public async Task SetReviewAsync(int tmdbId, string reviewText)
+        {
+            await Init();
+            string texto = string.IsNullOrWhiteSpace(reviewText) ? null : reviewText.Trim();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.ReviewText = texto;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie { TmdbId = tmdbId, ReviewText = texto });
+            }
+        }
         public async Task MarkAsWatchedAsync(int tmdbId)
         {
             await Init();
