@@ -39,6 +39,13 @@ Write-Host "2/3  Publicando en $destino ..." -ForegroundColor Cyan
 dotnet publish $proyecto -c Release -o $destino --nologo -v quiet
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish falló con código $LASTEXITCODE" }
 
+# El 13-dic-2026 la carpeta quedó con MyCinema.dll pero SIN MyCinema.exe y el
+# acceso directo no abría nada. Se comprueba aquí para no dejarlo roto en
+# silencio (si lo borra el antivirus, este mensaje lo hace visible).
+if (-not (Test-Path $exe)) {
+    throw "La publicación terminó pero falta $exe. Revisa si el antivirus lo bloqueó (Seguridad de Windows → Historial de protección)."
+}
+
 # 3) Acceso directo en el menú Inicio, apuntando SIEMPRE a esa carpeta.
 Write-Host "3/3  Creando acceso directo en el menú Inicio..." -ForegroundColor Cyan
 $programas = [Environment]::GetFolderPath('Programs')
