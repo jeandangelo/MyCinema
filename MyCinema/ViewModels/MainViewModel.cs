@@ -64,6 +64,7 @@ namespace MyCinema.ViewModels
         }
 
         private readonly ISessionService _session;
+        private readonly ISesionRecordada _sesionRecordada;
 
         private INavigationService _navigation;
         public INavigationService Navigation
@@ -86,10 +87,11 @@ namespace MyCinema.ViewModels
         public RelayCommand NavigateSceneBankCommand { get; }
         public RelayCommand NavigateEtiquetadorCommand { get; }
 
-        public MainViewModel(INavigationService nav, ISessionService session)
+        public MainViewModel(INavigationService nav, ISessionService session, ISesionRecordada sesionRecordada)
         {
             Navigation = nav;
             _session = session;
+            _sesionRecordada = sesionRecordada;
 
             NavigateHomeCommand = new RelayCommand(o =>
             {
@@ -107,6 +109,7 @@ namespace MyCinema.ViewModels
 
             SwitchProfileCommand = new RelayCommand(o => {
                 _session.CurrentProfile = null;   // cerramos sesión
+                _sesionRecordada.Olvidar();       // y la olvidamos: el próximo arranque pide perfil
                 IsHeaderVisible = false;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<ProfileSelectionViewModel>();

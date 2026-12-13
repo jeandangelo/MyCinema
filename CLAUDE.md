@@ -26,6 +26,13 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   bloquear hilos nativos) y verifican `_isCerrando`; el dispose va en hilo
   de fondo tras desuscribir eventos; `Mouse.OverrideCursor` y el
   auto-ocultado SOLO se tocan desde `CambiarEstadoCursor`.
+- Sesión recordada: `ISesionRecordada`/`SesionRecordada` guarda en
+  `%LOCALAPPDATA%\MyCinema\sesion.dat` (DPAPI CurrentUser + entropía) el Id del
+  perfil y una huella de su hash; `App.OnStartup` entra directo al Home si es
+  válida. Cambiar contraseña o tocar el botón de perfil la invalida.
+- Instalación de uso diario: `scripts\publicar.ps1` publica en
+  `%LOCALAPPDATA%\MyCinema\app` y crea el acceso directo del menú Inicio
+  (el que se ancla a la barra de tareas). Correrlo tras cada merge.
 - Crashes no manejados quedan en `%LOCALAPPDATA%\MyCinema\logs\crash.log`
   (Dispatcher/AppDomain/Tasks; los crashes nativos de libvlc no pasan por ahí).
 
