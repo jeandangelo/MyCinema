@@ -11,6 +11,7 @@ namespace MyCinema.ViewModels
         private readonly IDatabaseService _database;
         private readonly INavigationService _navigation;
         private readonly ISessionService _session;
+        private readonly IDialogService _dialog;
 
         public ObservableCollection<UserProfile> Profiles { get; } = new ObservableCollection<UserProfile>();
 
@@ -20,16 +21,18 @@ namespace MyCinema.ViewModels
         public ProfileSelectionViewModel(
             IDatabaseService database,
             INavigationService navigation,
-            ISessionService session)
+            ISessionService session,
+            IDialogService dialog)
         {
             _database = database;
             _navigation = navigation;
             _session = session;
+            _dialog = dialog;
 
             SelectProfileCommand = new RelayCommand(o => OnProfileSelected(o as UserProfile));
             AddProfileCommand = new RelayCommand(o => _navigation.NavigateTo<CreateProfileViewModel>());
 
-            _ = LoadProfilesAsync();
+            LoadProfilesAsync().SinEsperar("cargar los perfiles", _dialog);
         }
 
         private async Task LoadProfilesAsync()

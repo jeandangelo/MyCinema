@@ -15,6 +15,7 @@ namespace MyCinema.ViewModels
         private readonly ILocalLibraryService _localLibraryService;
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
+        private readonly IDialogService _dialog;
 
         public ObservableCollection<Movie> PopularMovies { get; } = new ObservableCollection<Movie>();
         public ObservableCollection<Movie> WatchlistMovies { get; } = new ObservableCollection<Movie>();
@@ -36,19 +37,21 @@ namespace MyCinema.ViewModels
             IDatabaseService databaseService,
             ILocalLibraryService localLibraryService,
             INavigationService navigation,
-            MainViewModel mainViewModel)
+            MainViewModel mainViewModel,
+            IDialogService dialog)
         {
             _movieService = movieService;
             _databaseService = databaseService;
             _localLibraryService = localLibraryService;
             _navigation = navigation;
             _mainViewModel = mainViewModel;
+            _dialog = dialog;
 
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
             AddToMyListCommand = new RelayCommand(async o => await ToggleWatchlistAsync(o as Movie));
             RemoveFromContinueWatchingCommand = new RelayCommand(async o => await RemoveFromContinueWatchingAsync(o as Movie));
 
-            _ = InitializeAsync();
+            InitializeAsync().SinEsperar("cargar el inicio", _dialog);
         }
 
         private async Task InitializeAsync()
@@ -64,8 +67,10 @@ namespace MyCinema.ViewModels
         // Se llama al volver al Home para reflejar cambios hechos en MovieDetail.
         public void RefreshLists()
         {
-            _ = LoadWatchlistAsync();
-            _ = LoadContinueWatchingAsync();
+            // WhenAll junta las dos cargas en una sola tarea: si la base falla,
+            // sale UN aviso y no dos ventanas seguidas con el mismo error.
+            Task.WhenAll(LoadWatchlistAsync(), LoadContinueWatchingAsync())
+                .SinEsperar("actualizar tus listas", _dialog);
         }
 
         public void ClearSearch()

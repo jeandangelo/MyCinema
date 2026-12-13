@@ -39,7 +39,7 @@ namespace MyCinema.ViewModels
             {
                 if (!SetProperty(ref _userRating, value)) return;
                 OnPropertyChanged(nameof(UserRatingDisplay));
-                _ = GuardarRatingAsync(value);
+                GuardarRatingAsync(value).SinEsperar("guardar la nota", _dialogService);
             }
         }
 
@@ -97,16 +97,16 @@ namespace MyCinema.ViewModels
                 await _databaseService.UpdateMovieLinkAsync(SelectedMovie.Id, string.Empty);
             });
 
-            _ = LoadSavedLinkAsync();
-            _ = LoadRatingAsync();
+            LoadSavedLinkAsync().SinEsperar("leer el archivo vinculado", _dialogService);
+            LoadRatingAsync().SinEsperar("leer tu nota");
 
             AddToWatchlistCommand = new RelayCommand(async o => await ToggleWatchlistAsync());
-            _ = LoadWatchlistStateAsync();
+            LoadWatchlistStateAsync().SinEsperar("leer el estado de Mi Lista");
 
             PlaySceneCommand = new RelayCommand(async o => await PlaySceneAsync(o as SceneListItem));
             EditSceneCommand = new RelayCommand(async o => await EditSceneAsync(o as SceneListItem));
             DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));
-            _ = LoadScenesAsync();
+            LoadScenesAsync().SinEsperar("cargar las escenas");
         }
 
         private async Task PlayMovieAsync()

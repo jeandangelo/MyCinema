@@ -17,7 +17,8 @@ namespace MyCinema.Models
 
         // --- NUEVAS PROPIEDADES VITALES ---
 
-        // Almacena el WebContentLink de Google Drive para el reproductor
+        // Ruta local del archivo de video (X:\\Peliculas\\..., montaje rclone).
+        // Se llena desde LocalMovie.FilePath; la app ya no habla con la API de Drive.
         private string _videoUrl;
         public string VideoUrl
         {
