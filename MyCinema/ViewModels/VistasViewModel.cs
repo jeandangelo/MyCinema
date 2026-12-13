@@ -14,22 +14,25 @@ namespace MyCinema.ViewModels
         private readonly IDatabaseService _databaseService;
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
+        private readonly IDialogService _dialog;
 
         public ObservableCollection<Movie> WatchedMovies { get; } = new ObservableCollection<Movie>();
 
         public RelayCommand GoBackCommand { get; }
         public RelayCommand SelectMovieCommand { get; }
 
-        public VistasViewModel(IDatabaseService databaseService, INavigationService navigation, MainViewModel mainViewModel)
+        public VistasViewModel(IDatabaseService databaseService, INavigationService navigation, MainViewModel mainViewModel,
+            IDialogService dialog)
         {
             _databaseService = databaseService;
             _navigation = navigation;
             _mainViewModel = mainViewModel;
+            _dialog = dialog;
 
             GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
 
-            _ = LoadAsync();
+            LoadAsync().SinEsperar("cargar tus vistas", _dialog);
         }
 
         private async Task LoadAsync()

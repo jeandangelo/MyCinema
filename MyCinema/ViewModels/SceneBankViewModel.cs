@@ -79,7 +79,7 @@ namespace MyCinema.ViewModels
             EditSceneCommand = new RelayCommand(async o => await EditSceneAsync(o as SceneListItem));
             DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));
 
-            _ = LoadAsync();
+            LoadAsync().SinEsperar("cargar el banco de escenas", _dialogService);
         }
 
         private async Task LoadAsync()

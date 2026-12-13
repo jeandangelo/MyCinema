@@ -49,7 +49,7 @@ namespace MyCinema.ViewModels
             GuardarCommand = new RelayCommand(async o => await GuardarAsync(o as EscenaSinEtiquetarItem));
             PreviewCommand = new RelayCommand(async o => await PreviewAsync(o as EscenaSinEtiquetarItem));
 
-            _ = LoadAsync();
+            LoadAsync().SinEsperar("cargar las escenas sin etiquetar", _dialogService);
         }
 
         private async Task LoadAsync()
@@ -84,7 +84,7 @@ namespace MyCinema.ViewModels
                 }
 
                 ActualizarResumen();
-                _ = GenerarThumbnailsAsync();   // en segundo plano; no bloquea la grilla
+                GenerarThumbnailsAsync().SinEsperar("generar miniaturas");   // en segundo plano; no bloquea la grilla
             }
             catch (Exception ex)
             {

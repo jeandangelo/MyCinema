@@ -57,19 +57,10 @@ namespace MyCinema
         // (Los crashes NATIVOS de libvlc no pasan por aquí; esto cubre el
         // lado .NET, que es donde vive el manejo del player.)
 
-        public static void RegistrarCrash(string origen, Exception ex)
-        {
-            try
-            {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "MyCinema", "logs");
-                Directory.CreateDirectory(dir);
-                File.AppendAllText(Path.Combine(dir, "crash.log"),
-                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {origen}: {ex}\n\n");
-            }
-            catch { /* el log nunca debe tirar la app */ }
-        }
+        // La escritura real vive en Core/RegistroErrores (accesible también
+        // desde los ViewModels); esto queda como atajo para el code-behind.
+        public static void RegistrarCrash(string origen, Exception ex) =>
+            RegistroErrores.Registrar(origen, ex);
 
         private void ConfigurarManejoDeCrashes()
         {
