@@ -1,9 +1,7 @@
-﻿using MyCinema.Core;
+using MyCinema.Core;
 using MyCinema.Models;
 using MyCinema.Services;
-using System;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace MyCinema.ViewModels
@@ -40,11 +38,6 @@ namespace MyCinema.ViewModels
         private async Task LoadAsync()
         {
             var rows = await _databaseService.GetWatchedAsync();
-            // Orden de diario: la vista más reciente primero. Las que no tienen
-            // fecha (marcadas como vistas desde la web) quedan al final.
-            var ultimas = await _databaseService.GetLastWatchDatesAsync();
-            rows = rows.OrderByDescending(r => ultimas.TryGetValue(r.TmdbId, out var f) ? f : DateTime.MinValue)
-                       .ToList();
             WatchedMovies.Clear();
             foreach (var r in rows) WatchedMovies.Add(r.ToMovie());
         }

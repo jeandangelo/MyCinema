@@ -46,24 +46,8 @@ namespace MyCinema.ViewModels
         public string UserRatingDisplay => _userRating > 0
             ? $"★ {_userRating:0.#}" : "Sin calificar";
 
-        // ── Diario (modo Letterboxd) ─────────────────────────────────────────
-        // "La vi": registra una vista con la fecha elegida, aunque no haya
-        // pasado por el reproductor (cine, otra app, una vista de hace años).
-        private DateTime _fechaVista = DateTime.Today;
-        public DateTime FechaVista { get => _fechaVista; set => SetProperty(ref _fechaVista, value); }
-
-        // Tope del calendario: no se registran vistas en el futuro.
-        public DateTime Hoy => DateTime.Today;
-
-        public ObservableCollection<VistaItem> Vistas { get; } = new();
-
-        private bool _hasVistas;
-        public bool HasVistas { get => _hasVistas; set => SetProperty(ref _hasVistas, value); }
-
-        private bool _isFavorite;
-        public bool IsFavorite { get => _isFavorite; set => SetProperty(ref _isFavorite, value); }
-
-        // Reseña: se escribe libre y se guarda con un botón (no en cada tecla).
+        // ── Reseña (modo Letterboxd) ─────────────────────────────────────────
+        // Se escribe libre y se guarda con un botón (no en cada tecla).
         private string _reviewText = "";
         public string ReviewText
         {
@@ -93,9 +77,6 @@ namespace MyCinema.ViewModels
         public RelayCommand PlaySceneCommand { get; }
         public RelayCommand EditSceneCommand { get; }
         public RelayCommand DeleteSceneCommand { get; }
-        public RelayCommand RegistrarVistaCommand { get; }
-        public RelayCommand BorrarVistaCommand { get; }
-        public RelayCommand ToggleFavoriteCommand { get; }
         public RelayCommand GuardarResenaCommand { get; }
 
 
@@ -144,11 +125,8 @@ namespace MyCinema.ViewModels
             DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));
             LoadScenesAsync().SinEsperar("cargar las escenas");
 
-            RegistrarVistaCommand = new RelayCommand(async o => await RegistrarVistaAsync());
-            BorrarVistaCommand = new RelayCommand(async o => await BorrarVistaAsync(o as VistaItem));
-            ToggleFavoriteCommand = new RelayCommand(async o => await ToggleFavoriteAsync());
             GuardarResenaCommand = new RelayCommand(async o => await GuardarResenaAsync());
-            LoadDiarioAsync().SinEsperar("leer tu diario");
+            LoadResenaAsync().SinEsperar("leer tu reseña");
         }
 
         private async Task PlayMovieAsync()
@@ -340,57 +318,15 @@ namespace MyCinema.ViewModels
             IsInWatchlist = !IsInWatchlist;
         }
 
-        // ── Diario, favorita y reseña ────────────────────────────────────────
+        // ── Reseña ───────────────────────────────────────────────────────────
+        // Es la misma ReviewText que escribe la web (MyCinemaServer, contrato v5).
 
-        private async Task LoadDiarioAsync()
+        private async Task LoadResenaAsync()
         {
             var saved = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
-            IsFavorite = saved?.IsFavorite ?? false;
             // Campo directo: cargar no es "editar", no debe borrar el estado.
             _reviewText = saved?.ReviewText ?? "";
             OnPropertyChanged(nameof(ReviewText));
-            await RecargarVistasAsync();
-        }
-
-        private async Task RecargarVistasAsync()
-        {
-            var hist = await _databaseService.GetWatchHistoryAsync(SelectedMovie.Id);
-            Vistas.Clear();
-            foreach (var h in hist)
-                Vistas.Add(new VistaItem { Id = h.Id, Fecha = h.WatchedAt });
-            HasVistas = Vistas.Count > 0;
-        }
-
-        private async Task RegistrarVistaAsync()
-        {
-            if (FechaVista.Date > DateTime.Today)
-            {
-                _dialogService.ShowMessage("No puedes registrar una vista en el futuro.");
-                return;
-            }
-            // La fila necesita título y póster para aparecer bien en "Vistas".
-            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
-            await _databaseService.LogWatchAsync(SelectedMovie.Id, FechaVista.Date);
-            await RecargarVistasAsync();
-            await SincronizarBancoAsync();
-            FechaVista = DateTime.Today;
-        }
-
-        private async Task BorrarVistaAsync(VistaItem item)
-        {
-            if (item == null) return;
-            if (!_dialogService.Confirm($"¿Borrar del diario esta fecha? ({item.FechaDisplay})"))
-                return;
-            await _databaseService.DeleteWatchEntryAsync(item.Id);
-            await RecargarVistasAsync();
-            await SincronizarBancoAsync();
-        }
-
-        private async Task ToggleFavoriteAsync()
-        {
-            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
-            await _databaseService.SetFavoriteAsync(SelectedMovie.Id, !IsFavorite);
-            IsFavorite = !IsFavorite;
         }
 
         private async Task GuardarResenaAsync()
@@ -398,20 +334,6 @@ namespace MyCinema.ViewModels
             await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
             await _databaseService.SetReviewAsync(SelectedMovie.Id, ReviewText);
             ReviewEstado = string.IsNullOrWhiteSpace(ReviewText) ? "Reseña borrada" : "Guardada ✓";
-        }
-
-        // Las fechas del diario también viven en el banco de escenas (watchings,
-        // las usa CineReel para el reel del mes). Mismo empuje que al puntuar.
-        private async Task SincronizarBancoAsync()
-        {
-            try
-            {
-                var hist = await _databaseService.GetWatchHistoryAsync(SelectedMovie.Id);
-                double? rating = _userRating > 0 ? _userRating : (double?)null;
-                await _sceneBank.SyncMovieMetadataAsync(SelectedMovie.Id, rating,
-                    hist.ConvertAll(h => h.WatchedAt));
-            }
-            catch { /* banco inaccesible: la BD ya guardó; se sincroniza al próximo cambio */ }
         }
     }
 }
