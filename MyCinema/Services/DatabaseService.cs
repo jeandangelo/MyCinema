@@ -119,7 +119,9 @@ namespace MyCinema.Services
             }
         }
 
-        public async Task MarkAsWatchedAsync(int tmdbId)
+        public Task MarkAsWatchedAsync(int tmdbId) => LogWatchAsync(tmdbId, DateTime.Now);
+
+        public async Task LogWatchAsync(int tmdbId, DateTime watchedAt)
         {
             await Init();
             var movie = await GetMovieByTmdbIdAsync(tmdbId);
@@ -140,8 +142,76 @@ namespace MyCinema.Services
             await _database.InsertAsync(new WatchEntry
             {
                 TmdbId = tmdbId,
-                WatchedAt = DateTime.Now
+                WatchedAt = watchedAt
             });
+        }
+
+        public async Task DeleteWatchEntryAsync(int watchEntryId)
+        {
+            await Init();
+            var entry = await _database.Table<WatchEntry>()
+                                       .Where(w => w.Id == watchEntryId)
+                                       .FirstOrDefaultAsync();
+            if (entry == null) return;
+
+            await _database.DeleteAsync(entry);
+
+            // Sin fechas en el diario, "vista" ya no es cierto: se desmarca
+            // para que no siga apareciendo en la pantalla Vistas.
+            int quedan = await _database.Table<WatchEntry>()
+                                        .Where(w => w.TmdbId == entry.TmdbId)
+                                        .CountAsync();
+            if (quedan == 0)
+            {
+                var movie = await GetMovieByTmdbIdAsync(entry.TmdbId);
+                if (movie != null && movie.IsWatched)
+                {
+                    movie.IsWatched = false;
+                    await _database.UpdateAsync(movie);
+                }
+            }
+        }
+
+        public async Task<Dictionary<int, DateTime>> GetLastWatchDatesAsync()
+        {
+            await Init();
+            var todas = await _database.Table<WatchEntry>().ToListAsync();
+            var ultimas = new Dictionary<int, DateTime>();
+            foreach (var w in todas)
+                if (!ultimas.TryGetValue(w.TmdbId, out var f) || w.WatchedAt > f)
+                    ultimas[w.TmdbId] = w.WatchedAt;
+            return ultimas;
+        }
+
+        public async Task SetReviewAsync(int tmdbId, string reviewText)
+        {
+            await Init();
+            string texto = string.IsNullOrWhiteSpace(reviewText) ? null : reviewText.Trim();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.ReviewText = texto;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie { TmdbId = tmdbId, ReviewText = texto });
+            }
+        }
+
+        public async Task SetFavoriteAsync(int tmdbId, bool isFavorite)
+        {
+            await Init();
+            var movie = await GetMovieByTmdbIdAsync(tmdbId);
+            if (movie != null)
+            {
+                movie.IsFavorite = isFavorite;
+                await _database.UpdateAsync(movie);
+            }
+            else
+            {
+                await _database.InsertAsync(new LocalMovie { TmdbId = tmdbId, IsFavorite = isFavorite });
+            }
         }
 
         public async Task<List<WatchEntry>> GetWatchHistoryAsync(int tmdbId)

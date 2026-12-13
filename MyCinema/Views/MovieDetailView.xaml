@@ -126,6 +126,98 @@
                             </materialDesign:PackIcon.Style>
                         </materialDesign:PackIcon>
                     </Button>
+                    <Button Command="{Binding ToggleFavoriteCommand}"
+                            Style="{StaticResource MaterialDesignFloatingActionButton}" BorderThickness="0"
+                            Margin="10,0,0,0" ToolTip="Marcar / quitar de favoritas">
+                        <materialDesign:PackIcon Width="25" Height="25">
+                            <materialDesign:PackIcon.Style>
+                                <Style TargetType="materialDesign:PackIcon">
+                                    <Setter Property="Kind" Value="HeartOutline"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                            <Setter Property="Kind" Value="Heart"/>
+                                            <Setter Property="Foreground" Value="#FF8000"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </materialDesign:PackIcon.Style>
+                        </materialDesign:PackIcon>
+                    </Button>
+                </StackPanel>
+
+                <!-- Mi diario (modo Letterboxd): registrar una vista con fecha,
+                     reseña propia e historial de fechas. Las fechas son las
+                     mismas WatchEntry que crea el reproductor al llegar al 90%. -->
+                <StackPanel Margin="0,0,0,30" MaxWidth="700" HorizontalAlignment="Left">
+                    <TextBlock Text="Mi diario" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="La vi el" Foreground="#DDD" FontSize="15"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <DatePicker SelectedDate="{Binding FechaVista, Mode=TwoWay}"
+                                    DisplayDateEnd="{Binding Hoy, Mode=OneWay}"
+                                    Width="140" Foreground="White" VerticalAlignment="Center"/>
+                        <Button Command="{Binding RegistrarVistaCommand}"
+                                Background="#00E054" BorderThickness="0" Foreground="Black"
+                                Margin="12,0,0,0" Padding="16,4" FontWeight="Bold"
+                                ToolTip="Agrega esta fecha a tu diario">
+                            <StackPanel Orientation="Horizontal">
+                                <materialDesign:PackIcon Kind="EyeCheck" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="REGISTRAR VISTA" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Historial: una fila por vista, la más reciente arriba -->
+                    <TextBlock Text="Todavía no la registraste como vista." Foreground="#666"
+                               FontStyle="Italic" Margin="0,10,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasVistas}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ItemsControl ItemsSource="{Binding Vistas}" Margin="0,8,0,0"
+                                  Visibility="{Binding HasVistas, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="0,2">
+                                    <materialDesign:PackIcon Kind="Eye" Foreground="#00E054"
+                                                             VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding FechaDisplay}"
+                                               Foreground="#DDD" FontSize="15" VerticalAlignment="Center"/>
+                                    <Button Command="{Binding DataContext.BorrarVistaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource MaterialDesignIconButton}"
+                                            Width="30" Height="30" Margin="6,0,0,0"
+                                            ToolTip="Borrar esta fecha del diario">
+                                        <materialDesign:PackIcon Kind="Close" Foreground="#888" Width="16" Height="16"/>
+                                    </Button>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="Mi reseña" Foreground="#DDD" FontSize="15" Margin="0,16,0,6"/>
+                    <TextBox Text="{Binding ReviewText, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200"
+                             VerticalScrollBarVisibility="Auto"
+                             Foreground="White" Background="#1A1A1A" BorderBrush="#333" Padding="8"
+                             materialDesign:HintAssist.Hint="¿Qué te pareció?"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Command="{Binding GuardarResenaCommand}"
+                                Content="GUARDAR RESEÑA"
+                                Background="Transparent" BorderBrush="#00E054" Foreground="#00E054"
+                                Padding="15,5" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding ReviewEstado}" Foreground="#00E054"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
                 </StackPanel>
 
                 <TextBlock Text="Sinopsis" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
