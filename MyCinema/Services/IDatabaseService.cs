@@ -30,6 +30,9 @@ namespace MyCinema.Services
         // Marca como vista y registra la fecha en el diario (WatchEntry)
         Task MarkAsWatchedAsync(int tmdbId);
 
+        // Solo la reseña (no toca la nota). Vacía = sin reseña (NULL).
+        Task SetReviewAsync(int tmdbId, string reviewText);
+
         // Devuelve el historial de visualizaciones de una película
         Task<List<WatchEntry>> GetWatchHistoryAsync(int tmdbId);
 

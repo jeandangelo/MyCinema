@@ -46,6 +46,22 @@ namespace MyCinema.ViewModels
         public string UserRatingDisplay => _userRating > 0
             ? $"★ {_userRating:0.#}" : "Sin calificar";
 
+        // ── Reseña (modo Letterboxd) ─────────────────────────────────────────
+        // Se escribe libre y se guarda con un botón (no en cada tecla).
+        private string _reviewText = "";
+        public string ReviewText
+        {
+            get => _reviewText;
+            set
+            {
+                if (!SetProperty(ref _reviewText, value)) return;
+                ReviewEstado = "";   // hay cambios sin guardar: se borra el "Guardada"
+            }
+        }
+
+        private string _reviewEstado = "";
+        public string ReviewEstado { get => _reviewEstado; set => SetProperty(ref _reviewEstado, value); }
+
         // Sección "Escenas": las escenas de esta película en el banco.
         public ObservableCollection<SceneListItem> Scenes { get; } = new();
 
@@ -61,6 +77,7 @@ namespace MyCinema.ViewModels
         public RelayCommand PlaySceneCommand { get; }
         public RelayCommand EditSceneCommand { get; }
         public RelayCommand DeleteSceneCommand { get; }
+        public RelayCommand GuardarResenaCommand { get; }
 
 
         public MovieDetailViewModel(
@@ -107,6 +124,9 @@ namespace MyCinema.ViewModels
             EditSceneCommand = new RelayCommand(async o => await EditSceneAsync(o as SceneListItem));
             DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));
             LoadScenesAsync().SinEsperar("cargar las escenas");
+
+            GuardarResenaCommand = new RelayCommand(async o => await GuardarResenaAsync());
+            LoadResenaAsync().SinEsperar("leer tu reseña");
         }
 
         private async Task PlayMovieAsync()
@@ -296,6 +316,24 @@ namespace MyCinema.ViewModels
         {
             await _databaseService.SetWatchlistAsync(SelectedMovie, !IsInWatchlist);
             IsInWatchlist = !IsInWatchlist;
+        }
+
+        // ── Reseña ───────────────────────────────────────────────────────────
+        // Es la misma ReviewText que escribe la web (MyCinemaServer, contrato v5).
+
+        private async Task LoadResenaAsync()
+        {
+            var saved = await _databaseService.GetMovieByTmdbIdAsync(SelectedMovie.Id);
+            // Campo directo: cargar no es "editar", no debe borrar el estado.
+            _reviewText = saved?.ReviewText ?? "";
+            OnPropertyChanged(nameof(ReviewText));
+        }
+
+        private async Task GuardarResenaAsync()
+        {
+            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
+            await _databaseService.SetReviewAsync(SelectedMovie.Id, ReviewText);
+            ReviewEstado = string.IsNullOrWhiteSpace(ReviewText) ? "Reseña borrada" : "Guardada ✓";
         }
     }
 }
