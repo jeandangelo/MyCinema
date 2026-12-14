@@ -24,6 +24,7 @@ namespace MyCinema
             services.AddSingleton<IFileDialogService, FileDialogService>();
             services.AddSingleton<IDialogService, DialogService>();
             services.AddSingleton<ISessionService, SessionService>();
+            services.AddSingleton<ISesionRecordada, SesionRecordada>();
             services.AddSingleton<ISceneBankService, SceneBankService>();
             services.AddSingleton<IThumbnailService, ThumbnailService>();
 
@@ -85,7 +86,9 @@ namespace MyCinema
             };
         }
 
-        protected override void OnStartup(StartupEventArgs e)
+        // async void es aceptable SOLO aquí: es un manejador de evento de WPF
+        // (OnStartup) y todo lo que puede fallar está dentro de try/catch.
+        protected override async void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
             ConfigurarManejoDeCrashes();
@@ -102,8 +105,23 @@ namespace MyCinema
             }
 
             var mainViewModel = _serviceProvider.GetRequiredService<MainViewModel>();
-            mainViewModel.IsHeaderVisible = false;
-            mainViewModel.Navigation.NavigateTo<ProfileSelectionViewModel>();
+
+            // "Recordarme": si la última vez se inició sesión con la casilla
+            // marcada, entramos directo al Home de ese perfil.
+            var perfilRecordado = await _serviceProvider
+                .GetRequiredService<ISesionRecordada>().RestaurarAsync();
+
+            if (perfilRecordado != null)
+            {
+                _serviceProvider.GetRequiredService<ISessionService>().CurrentProfile = perfilRecordado;
+                mainViewModel.IsHeaderVisible = true;
+                mainViewModel.Navigation.NavigateTo<HomeViewModel>();
+            }
+            else
+            {
+                mainViewModel.IsHeaderVisible = false;
+                mainViewModel.Navigation.NavigateTo<ProfileSelectionViewModel>();
+            }
 
             var mainWindow = new MainWindow { DataContext = mainViewModel };
             mainWindow.Show();
