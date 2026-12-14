@@ -16,6 +16,10 @@ namespace MyCinema.ViewModels
         public System.TimeSpan InTime { get; init; }
         public string Rango { get; init; }
 
+        // Mes en que se vio la película ("2026-08") o null si no tiene fecha.
+        // Lo usa el filtro "Vistas en" del Etiquetador, igual que el Banco.
+        public string Periodo { get; init; }
+
         // Vocabulario CERRADO (A6): la fuente del autocomplete; nunca texto libre.
         private readonly HashSet<string> _vocabulario;
         public IReadOnlyList<string> Vocabulario { get; }

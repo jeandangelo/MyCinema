@@ -10,6 +10,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -31,8 +32,46 @@
             </StackPanel>
         </Grid>
 
+        <!-- Filtros: buscar por título, elegir película o mes en que se vio.
+             Mismo estilo que el Banco de escenas. -->
+        <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="40,0,40,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,30,6">
+                <materialDesign:PackIcon Kind="Magnify" Foreground="Gray" Width="22" Height="22"
+                                         VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox Text="{Binding Busqueda, UpdateSourceTrigger=PropertyChanged}"
+                         materialDesign:HintAssist.Hint="Buscar película..."
+                         materialDesign:TextFieldAssist.HasClearButton="True"
+                         Foreground="White" MinWidth="240" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,30,6">
+                <TextBlock Text="Película:" Foreground="Gray" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox ItemsSource="{Binding PeliculasDisponibles}"
+                          SelectedItem="{Binding PeliculaFiltro, Mode=TwoWay}"
+                          MinWidth="240" Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,30,6">
+                <TextBlock Text="Vistas en:" Foreground="Gray" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox ItemsSource="{Binding PeriodosDisponibles}"
+                          SelectedItem="{Binding PeriodoFiltro, Mode=TwoWay}"
+                          MinWidth="170" Foreground="White" VerticalAlignment="Center"
+                          ToolTip="Mes en que se vio la película (fecha del banco)"/>
+            </StackPanel>
+            <Button Command="{Binding LimpiarFiltrosCommand}"
+                    Style="{StaticResource MaterialDesignFlatButton}"
+                    Foreground="#FF9800" VerticalAlignment="Center" Margin="0,0,0,6"
+                    Visibility="{Binding HayFiltros, Converter={StaticResource BoolToVis}}"
+                    ToolTip="Quitar todos los filtros">
+                <StackPanel Orientation="Horizontal">
+                    <materialDesign:PackIcon Kind="FilterRemoveOutline" Width="18" Height="18" VerticalAlignment="Center"/>
+                    <TextBlock Text="Limpiar filtros" Margin="6,0,0,0"/>
+                </StackPanel>
+            </Button>
+        </WrapPanel>
+
         <!-- Grilla de tarjetas -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="30,0,30,30">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="30,0,30,30">
             <ItemsControl ItemsSource="{Binding Pendientes}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -151,7 +190,7 @@
         </ScrollViewer>
 
         <!-- Estado vacío -->
-        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <StackPanel Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
             <StackPanel.Style>
                 <Style TargetType="StackPanel">
                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -163,7 +202,7 @@
                 </Style>
             </StackPanel.Style>
             <materialDesign:PackIcon Kind="TagCheckOutline" Width="60" Height="60" Foreground="#333" HorizontalAlignment="Center"/>
-            <TextBlock Text="No hay escenas sin etiquetar" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
+            <TextBlock Text="{Binding MensajeVacio}" Foreground="#555" FontSize="20" Margin="0,20,0,0"/>
         </StackPanel>
     </Grid>
 </UserControl>
