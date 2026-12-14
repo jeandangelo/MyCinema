@@ -30,6 +30,8 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   `%LOCALAPPDATA%\MyCinema\sesion.dat` (DPAPI CurrentUser + entropía) el Id del
   perfil y una huella de su hash; `App.OnStartup` entra directo al Home si es
   válida. Cambiar contraseña o tocar el botón de perfil la invalida.
+- Instancia única (`Core/InstanciaUnica`): Mutex + EventWaitHandle con nombre;
+  un segundo arranque avisa al primero (que trae su ventana al frente) y se cierra.
 - Instalación de uso diario: `scripts\publicar.ps1` publica en
   `%LOCALAPPDATA%\MyCinema\app` y crea el acceso directo del menú Inicio
   (el que se ancla a la barra de tareas). Correrlo tras cada merge.
