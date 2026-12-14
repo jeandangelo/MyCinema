@@ -47,15 +47,19 @@ if (-not (Test-Path $exe)) {
 }
 
 # 3) Acceso directo en el menú Inicio, apuntando SIEMPRE a esa carpeta.
-Write-Host "3/3  Creando acceso directo en el menú Inicio..." -ForegroundColor Cyan
-$programas = [Environment]::GetFolderPath('Programs')
-$lnk = Join-Path $programas 'MyCinema.lnk'
+Write-Host "3/3  Creando accesos directos (menú Inicio y escritorio)..." -ForegroundColor Cyan
+# También en el escritorio. OJO: nunca mover/copiar MyCinema.exe fuera de
+# esa carpeta: es solo un lanzador y sin sus .dll al lado no abre (pasó el
+# 13-dic-2026, y Windows hizo que el acceso del menú Inicio lo siguiera).
 $shell = New-Object -ComObject WScript.Shell
-$acceso = $shell.CreateShortcut($lnk)
-$acceso.TargetPath       = $exe
-$acceso.WorkingDirectory = $destino
-$acceso.IconLocation     = "$exe,0"
-$acceso.Save()
+foreach ($carpeta in @([Environment]::GetFolderPath('Programs'),
+                       [Environment]::GetFolderPath('Desktop'))) {
+    $acceso = $shell.CreateShortcut((Join-Path $carpeta 'MyCinema.lnk'))
+    $acceso.TargetPath       = $exe
+    $acceso.WorkingDirectory = $destino
+    $acceso.IconLocation     = "$exe,0"
+    $acceso.Save()
+}
 
 Write-Host ""
 Write-Host "OK: MyCinema actualizada en $destino" -ForegroundColor Green
