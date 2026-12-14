@@ -1054,6 +1054,13 @@ namespace MyCinema.Views
                 // Volver a la vista desde donde se abrió el reproductor
                 // (Banco de Escenas, MovieDetail...), no siempre al Home.
                 mainVm.Navigation.GoBack();
+
+                // El Home es singleton: no se recarga solo al volver. Si se
+                // abrió el player desde "Continuar viendo", la fila debe
+                // reflejar el progreso recién guardado (o sacar la película
+                // si se terminó).
+                if (mainVm.Navigation.CurrentView is HomeViewModel home)
+                    home.RefreshLists();
             }
         }
 

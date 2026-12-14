@@ -31,6 +31,7 @@ namespace MyCinema.ViewModels
         public RelayCommand SelectMovieCommand { get; }
         public RelayCommand AddToMyListCommand { get; }
         public RelayCommand RemoveFromContinueWatchingCommand { get; }
+        public RelayCommand ResumeMovieCommand { get; }
 
         public HomeViewModel(
             IMovieService movieService,
@@ -50,6 +51,7 @@ namespace MyCinema.ViewModels
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
             AddToMyListCommand = new RelayCommand(async o => await ToggleWatchlistAsync(o as Movie));
             RemoveFromContinueWatchingCommand = new RelayCommand(async o => await RemoveFromContinueWatchingAsync(o as Movie));
+            ResumeMovieCommand = new RelayCommand(o => ResumeMovieAsync(o as Movie).SinEsperar("reanudar la película", _dialog));
 
             InitializeAsync().SinEsperar("cargar el inicio", _dialog);
         }
@@ -84,6 +86,45 @@ namespace MyCinema.ViewModels
             if (movie == null) return;
             _mainViewModel.SelectedMovie = movie;
             _navigation.NavigateTo<MovieDetailViewModel>();
+        }
+
+        // Tocar una película de "Continuar viendo" la reanuda al instante, como
+        // en cualquier plataforma de streaming: sin pasar por la ficha.
+        // Es la misma secuencia que MovieDetailViewModel.PlayFromSecondsAsync
+        // (verificar archivo con timeout -> dejar los datos en MainViewModel ->
+        // navegar al player); el player guarda el progreso contra SelectedMovie.
+        private async Task ResumeMovieAsync(Movie movie)
+        {
+            if (movie == null) return;
+
+            // Se relee de la BD: el progreso y la ruta pueden haber cambiado
+            // desde que se cargó la fila (ej. se vio un rato en el servidor web).
+            var local = await _databaseService.GetMovieByTmdbIdAsync(movie.Id);
+            string ruta = local?.FilePath;
+
+            // Sin archivo vinculado no hay nada que reproducir: a la ficha,
+            // que es donde se vincula.
+            if (string.IsNullOrEmpty(ruta))
+            {
+                OnMovieSelected(movie);
+                return;
+            }
+
+            if (!await AccesoArchivos.AccesibleAsync(ruta))
+            {
+                _dialog.ShowMessage(
+                    "No se pudo acceder al archivo de video.\n" +
+                    "Verifica que la unidad X: (rclone/Drive) esté montada e inténtalo de nuevo.");
+                return;
+            }
+
+            _mainViewModel.SelectedMovie = local.ToMovie();
+            _mainViewModel.PlayingMoviePath = ruta;
+            _mainViewModel.StartAtSeconds = local.ProgressSeconds;
+            _mainViewModel.ModoEscena = false;   // es la película, sí cuenta el progreso
+            _mainViewModel.IsHeaderVisible = false;
+
+            _navigation.NavigateTo<PlayerViewModel>();
         }
 
         // Quitar de "Continuar viendo" = resetear el progreso guardado.
