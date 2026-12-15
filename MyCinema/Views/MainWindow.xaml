@@ -14,6 +14,44 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
+        <!-- Una pestaña del menú: texto gris; la sección activa va en blanco,
+             negrita y con subrayado rojo (como la web). Tag = ¿está activa? -->
+        <Style x:Key="PestanaMenu" TargetType="Button">
+            <Setter Property="Foreground" Value="#B3B3B3"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" Padding="14,8"
+                                BorderThickness="0,0,0,2" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                    <Setter Property="BorderBrush" Value="#E50914"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Opción dentro del desplegable "Escenas" -->
+        <Style x:Key="OpcionMenu" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatButton}">
+            <Setter Property="Height" Value="Auto"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="#EEEEEE"/>
+        </Style>
+
         <!-- MAPEO DE VISTAS: Esto soluciona el texto negro -->
         <DataTemplate DataType="{x:Type viewmodels:HomeViewModel}">
             <views:HomeView />
@@ -51,6 +89,10 @@
             <views:ProfileSelectionView />
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type viewmodels:AgregarViewModel}">
+            <views:AgregarView />
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type viewmodels:CreateProfileViewModel}">
             <views:CreateProfileView />
         </DataTemplate>
@@ -62,24 +104,35 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- HEADER GLOBAL -->
-        <Grid x:Name="GlobalHeader" 
-              Grid.Row="0" 
-              Height="80" 
-              Margin="30,0" 
+        <!-- MENÚ GLOBAL
+             Antes eran cinco íconos sin texto (película, etiquetas, cámara,
+             reloj, persona) y había que pasar el mouse para saber qué era cada
+             uno. Ahora, como en la web, son palabras:
+               · Secciones de todos los días, siempre visibles:
+                 Inicio · Mi biblioteca · Vistas · Agregar
+               · Herramientas de CineReel agrupadas en "Escenas ▾":
+                 Banco de escenas · Etiquetar escenas
+             Lo que se agregue a futuro del lado de los reels (p. ej. "Crear
+             reel") entra en el desplegable de Escenas, así la barra no crece. -->
+        <Grid x:Name="GlobalHeader"
+              Grid.Row="0"
+              Height="72"
+              Margin="30,0"
               Visibility="{Binding IsHeaderVisible, Converter={StaticResource BoolToVis}}">
 
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <!-- LOGO -->
-            <Button Grid.Column="0" 
-                Command="{Binding NavigateHomeCommand}" 
-                Background="Transparent" 
-                BorderThickness="0" 
+            <Button Grid.Column="0"
+                Command="{Binding NavigateHomeCommand}"
+                Background="Transparent"
+                BorderThickness="0"
                 Padding="0"
                 Cursor="Hand"
                 VerticalAlignment="Center">
@@ -89,41 +142,86 @@
                 </StackPanel>
             </Button>
 
-            <Border Grid.Column="1" Background="#262626" CornerRadius="4" Height="40" MaxWidth="500" Margin="40,0">
-                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" 
-                    Foreground="White" BorderThickness="0" Background="Transparent" 
+            <!-- SECCIONES (Tag = ¿es la sección activa? → texto blanco + subrayado rojo) -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="36,0,0,0">
+                <Button Content="Inicio" Command="{Binding NavigateHomeCommand}"
+                        Tag="{Binding SeccionInicio}" Style="{StaticResource PestanaMenu}"/>
+                <Button Content="Mi biblioteca" Command="{Binding NavigateLibraryCommand}"
+                        Tag="{Binding SeccionBiblioteca}" Style="{StaticResource PestanaMenu}"
+                        ToolTip="Las películas que tienes en el disco"/>
+                <Button Content="Vistas" Command="{Binding NavigateVistasCommand}"
+                        Tag="{Binding SeccionVistas}" Style="{StaticResource PestanaMenu}"
+                        ToolTip="Tu diario: las películas que ya viste"/>
+                <Button Content="Agregar" Command="{Binding NavigateAgregarCommand}"
+                        Tag="{Binding SeccionAgregar}" Style="{StaticResource PestanaMenu}"
+                        ToolTip="Vincular un video de tu carpeta con su película"/>
+
+                <!-- Herramientas de escenas (CineReel), agrupadas -->
+                <materialDesign:PopupBox PlacementMode="BottomAndAlignLeftEdges" StaysOpen="False"
+                                         VerticalAlignment="Center" Padding="0">
+                    <materialDesign:PopupBox.ToggleContent>
+                        <Border Padding="14,8" BorderThickness="0,0,0,2" Cursor="Hand">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SeccionEscenas}" Value="True">
+                                            <Setter Property="BorderBrush" Value="#E50914"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Escenas" FontSize="16">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#B3B3B3"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SeccionEscenas}" Value="True">
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <materialDesign:PackIcon Kind="ChevronDown" Foreground="#B3B3B3"
+                                                         VerticalAlignment="Center" Margin="4,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </materialDesign:PopupBox.ToggleContent>
+
+                    <StackPanel Width="280" Margin="0,6">
+                        <Button Command="{Binding NavigateSceneBankCommand}" Style="{StaticResource OpcionMenu}">
+                            <StackPanel>
+                                <TextBlock Text="Banco de escenas" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Text="Todas las escenas que cortaste, por película" FontSize="12"
+                                           Opacity="0.65" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding NavigateEtiquetadorCommand}" Style="{StaticResource OpcionMenu}">
+                            <StackPanel>
+                                <TextBlock Text="Etiquetar escenas" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Text="Ponle etiquetas a las que quedaron sin etiquetar" FontSize="12"
+                                           Opacity="0.65" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </materialDesign:PopupBox>
+            </StackPanel>
+
+            <!-- BUSCADOR -->
+            <Border Grid.Column="3" Background="#262626" CornerRadius="4" Height="38" Width="300" Margin="20,0">
+                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                    Foreground="White" BorderThickness="0" Background="Transparent"
                     VerticalContentAlignment="Center" Padding="10,0"
                     materialDesign:HintAssist.Hint="Buscar películas..."
                     materialDesign:HintAssist.Foreground="#666"/>
             </Border>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Command="{Binding NavigateSceneBankCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent" ToolTip="Banco de escenas">
-                    <materialDesign:PackIcon Kind="Filmstrip" Foreground="White" Width="28" Height="28"/>
-                </Button>
-                <Button Command="{Binding NavigateEtiquetadorCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent" ToolTip="Etiquetador (escenas sin etiquetar)">
-                    <materialDesign:PackIcon Kind="TagMultiple" Foreground="White" Width="28" Height="28"/>
-                </Button>
-                <Button Command="{Binding NavigateLibraryCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent" ToolTip="Mi biblioteca (lo que tengo)">
-                    <materialDesign:PackIcon Kind="VideoVintage" Foreground="White" Width="28" Height="28"/>
-                </Button>
-                <Button Command="{Binding NavigateVistasCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent" ToolTip="Vistas / Diario">
-                    <materialDesign:PackIcon Kind="History" Foreground="White" Width="28" Height="28"/>
-                </Button>
-                <Button Command="{Binding SwitchProfileCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="Transparent" BorderBrush="Transparent">
-                    <materialDesign:PackIcon Kind="Account" Foreground="White" Width="30" Height="30"/>
-                </Button>
-            </StackPanel>
+            <!-- PERFIL -->
+            <Button Grid.Column="4" Content="Cambiar perfil" Command="{Binding SwitchProfileCommand}"
+                    Style="{StaticResource PestanaMenu}"/>
         </Grid>
 
         <!-- CONTENIDO DINÁMICO -->

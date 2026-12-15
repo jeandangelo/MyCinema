@@ -23,11 +23,6 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Command="{Binding GoBackCommand}"
-                 Style="{StaticResource MaterialDesignFloatingActionButton}"
-                 Background="#333" BorderThickness="0" Width="50" Height="50"
-                 HorizontalAlignment="Left">
-            </Button>
 
             <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="MI BIBLIOTECA" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>

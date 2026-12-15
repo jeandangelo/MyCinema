@@ -12,7 +12,6 @@ namespace MyCinema.ViewModels
     {
         private readonly IMovieService _movieService;
         private readonly IDatabaseService _databaseService;
-        private readonly ILocalLibraryService _localLibraryService;
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
         private readonly IDialogService _dialog;
@@ -35,14 +34,12 @@ namespace MyCinema.ViewModels
         public HomeViewModel(
             IMovieService movieService,
             IDatabaseService databaseService,
-            ILocalLibraryService localLibraryService,
             INavigationService navigation,
             MainViewModel mainViewModel,
             IDialogService dialog)
         {
             _movieService = movieService;
             _databaseService = databaseService;
-            _localLibraryService = localLibraryService;
             _navigation = navigation;
             _mainViewModel = mainViewModel;
             _dialog = dialog;
@@ -59,8 +56,7 @@ namespace MyCinema.ViewModels
             await Task.WhenAll(
                 LoadPopularMoviesAsync(),
                 LoadWatchlistAsync(),
-                LoadContinueWatchingAsync(),
-                LoadLocalLibraryAsync()
+                LoadContinueWatchingAsync()
             );
         }
 
@@ -148,27 +144,6 @@ namespace MyCinema.ViewModels
                 if (string.IsNullOrWhiteSpace(r.Title) || string.IsNullOrWhiteSpace(r.ImageUrl))
                     continue;
                 ContinueWatchingMovies.Add(r.ToMovie());
-            }
-        }
-
-        private async Task LoadLocalLibraryAsync()
-        {
-            try
-            {
-                var localFiles = await _localLibraryService.ScanFolderAsync();
-                foreach (var file in localFiles)
-                {
-                    bool yaExiste = PopularMovies.Any(m => m.Title != null && m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase))
-                                  || WatchlistMovies.Any(m => m.Title != null && m.Title.Equals(file.FileName, StringComparison.OrdinalIgnoreCase));
-                    if (!yaExiste)
-                    {
-                        PopularMovies.Add(new Movie { Title = file.FileName, VideoUrl = file.FullPath });
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error cargando librería local: {ex.Message}");
             }
         }
     }

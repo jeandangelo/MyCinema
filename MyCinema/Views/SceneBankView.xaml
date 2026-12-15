@@ -25,12 +25,6 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Command="{Binding GoBackCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="#333" BorderThickness="0" Width="50" Height="50"
-                    HorizontalAlignment="Left">
-                <materialDesign:PackIcon Kind="ArrowLeft" Width="26" Height="26" Foreground="White"/>
-            </Button>
 
             <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="BANCO DE ESCENAS" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
