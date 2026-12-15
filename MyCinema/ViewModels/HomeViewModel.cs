@@ -99,7 +99,7 @@ namespace MyCinema.ViewModels
             string ruta = local?.FilePath;
 
             // Sin archivo vinculado no hay nada que reproducir: a la ficha,
-            // que es donde se vincula.
+            // que explica que falta el archivo y lleva a Agregar.
             if (string.IsNullOrEmpty(ruta))
             {
                 OnMovieSelected(movie);
