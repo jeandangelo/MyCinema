@@ -13,6 +13,10 @@ namespace MyCinema
     {
         private ServiceProvider _serviceProvider;
 
+        // Se guarda en un campo para que viva tanto como la app: si el
+        // recolector de basura liberara el Mutex, se podría abrir otra copia.
+        private InstanciaUnica _instancia;
+
         public App()
         {
             IServiceCollection services = new ServiceCollection();
@@ -91,6 +95,19 @@ namespace MyCinema
         protected override async void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+
+            // Una sola MyCinema abierta: si ya hay una, la traemos al frente
+            // y esta copia se cierra sin mostrar nada.
+            _instancia = new InstanciaUnica();
+            if (!_instancia.EsPrimera)
+            {
+                _instancia.AvisarALaPrimera();
+                Shutdown();
+                return;
+            }
+            _instancia.EscucharActivaciones(() =>
+                Dispatcher.BeginInvoke(new Action(TraerVentanaAlFrente)));
+
             ConfigurarManejoDeCrashes();
 
             // La API key de TMDB se valida ANTES de levantar la UI: sin ella
@@ -125,6 +142,28 @@ namespace MyCinema
 
             var mainWindow = new MainWindow { DataContext = mainViewModel };
             mainWindow.Show();
+        }
+
+        // Restaura la ventana si estaba minimizada y la pone delante. El
+        // truco de Topmost on/off es porque Windows no deja que una app
+        // "se robe" el foco con Activate() solo.
+        private void TraerVentanaAlFrente()
+        {
+            var ventana = MainWindow;
+            if (ventana == null) return;
+            if (ventana.WindowState == WindowState.Minimized)
+                ventana.WindowState = WindowState.Normal;
+            ventana.Show();
+            ventana.Activate();
+            ventana.Topmost = true;
+            ventana.Topmost = false;
+            ventana.Focus();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _instancia?.Dispose();
+            base.OnExit(e);
         }
     }
 }
