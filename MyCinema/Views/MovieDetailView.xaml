@@ -2,138 +2,229 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d" d:DesignHeight="720" d:DesignWidth="1280"
              Background="#101010">
 
+    <UserControl.Resources>
+        <Style x:Key="TituloSeccion" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="Gray"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+    </UserControl.Resources>
+
     <Grid>
-        <!-- Fondo con Blur -->
-        <Grid>
-            <Image Source="{Binding SelectedMovie.ImageUrl}" Stretch="UniformToFill" Opacity="0.2">
-                <Image.Effect>
-                    <BlurEffect Radius="20"/>
-                </Image.Effect>
-            </Image>
-            <Border Background="#CC000000"/>
-        </Grid>
+        <!-- FONDO: la imagen horizontal (backdrop) de la película, como en la
+             ficha de la web. Se desvanece hacia abajo (OpacityMask) y hacia la
+             derecha queda más oscura para que el texto se lea bien encima. -->
+        <Image Source="{Binding FondoUrl}" Stretch="UniformToFill"
+               VerticalAlignment="Top" Height="620" Opacity="0.45">
+            <Image.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#FF000000" Offset="0.0"/>
+                    <GradientStop Color="#FF000000" Offset="0.45"/>
+                    <GradientStop Color="#00000000" Offset="1.0"/>
+                </LinearGradientBrush>
+            </Image.OpacityMask>
+        </Image>
+        <Border VerticalAlignment="Top" Height="620">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#99101010" Offset="0.0"/>
+                    <GradientStop Color="#33101010" Offset="0.6"/>
+                    <GradientStop Color="#00101010" Offset="1.0"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
 
-        <!-- Botón Volver -->
-        <Button Command="{Binding GoBackCommand}"
-                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="30"
-                Style="{StaticResource MaterialDesignFloatingActionButton}" Background="#333" BorderThickness="0">
-            <materialDesign:PackIcon Kind="ArrowLeft" Width="30" Height="30" Foreground="White"/>
-        </Button>
+        <!-- Toda la ficha scrollea junta: reparto y recomendaciones son filas anchas -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="100,40,100,50">
 
-        <Grid Margin="100,50">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="350"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+                <!-- Volver -->
+                <Button Command="{Binding GoBackCommand}" HorizontalAlignment="Left" Margin="-12,0,0,20"
+                        Style="{StaticResource MaterialDesignFlatButton}" Foreground="#CCC">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="ArrowLeft" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Volver"/>
+                    </StackPanel>
+                </Button>
 
-            <!-- Poster -->
-            <Border Grid.Column="0" CornerRadius="8" ClipToBounds="True" Height="525" VerticalAlignment="Top">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="20" ShadowDepth="5" Opacity="0.5"/>
-                </Border.Effect>
-                <Image Source="{Binding SelectedMovie.ImageUrl}" Stretch="UniformToFill"/>
-            </Border>
+                <!-- CABECERA: póster + datos -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-            <!-- Información (scrolleable: la sección Escenas puede crecer) -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="50,20,0,0">
-                <TextBlock Text="{Binding SelectedMovie.Title}" FontSize="50" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
-
-                <StackPanel Orientation="Horizontal" Margin="0,15">
-                    <Border BorderBrush="White" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="0,0,15,0">
-                        <TextBlock Text="{Binding SelectedMovie.Year}" Foreground="White" FontWeight="Bold"/>
+                    <Border Grid.Column="0" CornerRadius="8" ClipToBounds="True" Height="450" VerticalAlignment="Top"
+                            Background="#1A1A1A">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="20" ShadowDepth="5" Opacity="0.5"/>
+                        </Border.Effect>
+                        <Image Source="{Binding SelectedMovie.ImageUrl}" Stretch="UniformToFill"/>
                     </Border>
-                    <materialDesign:PackIcon Kind="Star" Foreground="#E50914" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding SelectedMovie.Rating}" Foreground="White" FontWeight="Bold" Margin="5,0,0,0" VerticalAlignment="Center"/>
-                </StackPanel>
 
-                <!-- Rating propio (estilo Letterboxd): 0.5 a 5 estrellas.
-                     Se guarda en la BD y viaja al banco de escenas de CineReel. -->
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
-                    <TextBlock Text="Mi rating:" Foreground="Gray" FontWeight="Bold"
-                               VerticalAlignment="Center" Margin="0,0,12,0"/>
-                    <Slider Width="180"
-                            Minimum="0" Maximum="5"
-                            TickFrequency="0.5" IsSnapToTickEnabled="True"
-                            Value="{Binding UserRating, Mode=TwoWay}"
-                            Foreground="#00E054"
-                            VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding UserRatingDisplay}"
-                               Foreground="#00E054" FontWeight="Bold" FontSize="16"
-                               VerticalAlignment="Center" Margin="12,0,0,0"/>
-                </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="50,10,0,0" MaxWidth="800" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding SelectedMovie.Title}" FontSize="46" FontWeight="Bold"
+                                   Foreground="White" TextWrapping="Wrap"/>
 
-                <!-- Botonera -->
-                <StackPanel Orientation="Horizontal" Margin="0,20,0,30">
-                    <Button Command="{Binding PlayMovieCommand}" Width="160" Height="50" BorderThickness="0" Margin="0,0,20,0">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                <Setter Property="Background" Value="#333"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsFileLinked}" Value="True">
-                                        <Setter Property="Background" Value="#E50914"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                        <StackPanel Orientation="Horizontal">
-                            <materialDesign:PackIcon Kind="Play" Margin="0,0,10,0"/>
-                            <TextBlock Text="REPRODUCIR" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding Ficha.Tagline}" Foreground="#CCC" FontSize="17" FontStyle="Italic"
+                                   TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Border BorderBrush="White" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="0,0,15,0">
+                                <TextBlock Text="{Binding SelectedMovie.Year}" Foreground="White" FontWeight="Bold"/>
+                            </Border>
+                            <materialDesign:PackIcon Kind="Star" Foreground="#E50914" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelectedMovie.Rating}" Foreground="White" FontWeight="Bold"
+                                       Margin="5,0,15,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Ficha.Meta}" Foreground="#BBB" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                    </Button>
 
-                    <Button Command="{Binding LinkFileCommand}" Style="{StaticResource MaterialDesignFloatingActionButton}" BorderThickness="0"
-                            ToolTip="Vincular archivo local">
-                        <materialDesign:PackIcon Kind="Folder" Width="25" Height="25">
-                            <materialDesign:PackIcon.Style>
-                                <Style TargetType="materialDesign:PackIcon">
-                                    <Setter Property="Foreground" Value="White"/>
+                        <TextBlock Text="{Binding Ficha.Direccion}" Foreground="#BBB" Margin="0,10,0,0"/>
+
+                        <!-- Rating propio (estilo Letterboxd): 0.5 a 5 estrellas.
+                             Se guarda en la BD y viaja al banco de escenas de CineReel. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <TextBlock Text="Mi rating:" Foreground="Gray" FontWeight="Bold"
+                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Slider Width="180"
+                                    Minimum="0" Maximum="5"
+                                    TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                    Value="{Binding UserRating, Mode=TwoWay}"
+                                    Foreground="#00E054"
+                                    VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding UserRatingDisplay}"
+                                       Foreground="#00E054" FontWeight="Bold" FontSize="16"
+                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </StackPanel>
+
+                        <!-- Botonera: Reproducir (solo con archivo) · Ver tráiler (si hay) · Mi lista -->
+                        <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+                            <Button Command="{Binding PlayMovieCommand}" Height="48" Padding="26,0" Margin="0,0,14,0"
+                                    Background="#E50914" BorderThickness="0" Foreground="White"
+                                    Visibility="{Binding IsFileLinked, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="Play" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="REPRODUCIR" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Command="{Binding VerTrailerCommand}" Height="48" Padding="22,0" Margin="0,0,14,0"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                                    Foreground="White" BorderBrush="#AAA"
+                                    Visibility="{Binding HayTrailer, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="Se abre en YouTube">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Kind="Youtube" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="VER TRÁILER" FontWeight="Bold"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Command="{Binding AddToWatchlistCommand}" Height="48" Padding="22,0"
+                                    Style="{StaticResource MaterialDesignOutlinedButton}"
+                                    Foreground="White" BorderBrush="#AAA">
+                                <StackPanel Orientation="Horizontal">
+                                    <materialDesign:PackIcon Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <materialDesign:PackIcon.Style>
+                                            <Style TargetType="materialDesign:PackIcon">
+                                                <Setter Property="Kind" Value="BookmarkOutline"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsInWatchlist}" Value="True">
+                                                        <Setter Property="Kind" Value="Bookmark"/>
+                                                        <Setter Property="Foreground" Value="#7A5FFF"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </materialDesign:PackIcon.Style>
+                                    </materialDesign:PackIcon>
+                                    <TextBlock FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="MI LISTA"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsInWatchlist}" Value="True">
+                                                        <Setter Property="Text" Value="EN MI LISTA"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Sin archivo: no hay "Reproducir"; se explica por qué y dónde se vincula -->
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsFileLinked}" Value="True">
-                                            <Setter Property="Foreground" Value="#2196F3"/>
+                                            <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </materialDesign:PackIcon.Style>
-                        </materialDesign:PackIcon>
-                    </Button>
-                    <Button Content="DESVINCULAR ARCHIVO" 
-                        Command="{Binding UnlinkFileCommand}"
-                        Visibility="{Binding IsFileLinked, Converter={StaticResource BoolToVis}}"
-                        Background="Transparent" BorderBrush="#888" Foreground="#888" 
-                        Margin="10,0,0,0" Padding="15,5" FontWeight="Bold"/>
+                            </StackPanel.Style>
+                            <TextBlock Text="No está en tu biblioteca todavía." Foreground="#999"
+                                       VerticalAlignment="Center"/>
+                            <Button Content="¿La tienes en la carpeta? Vincúlala en Agregar"
+                                    Command="{Binding IrAAgregarCommand}"
+                                    Style="{StaticResource MaterialDesignFlatButton}" Foreground="#E50914"
+                                    Padding="8,0" Margin="4,0,0,0"/>
+                        </StackPanel>
 
-                    <Button Command="{Binding AddToWatchlistCommand}"
-        Style="{StaticResource MaterialDesignFloatingActionButton}" BorderThickness="0"
-        Margin="10,0,0,0" ToolTip="Agregar / quitar de Mi Lista">
-                        <materialDesign:PackIcon Width="25" Height="25">
-                            <materialDesign:PackIcon.Style>
-                                <Style TargetType="materialDesign:PackIcon">
-                                    <Setter Property="Kind" Value="BookmarkOutline"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsInWatchlist}" Value="True">
-                                            <Setter Property="Kind" Value="Bookmark"/>
-                                            <Setter Property="Foreground" Value="#7A5FFF"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </materialDesign:PackIcon.Style>
-                        </materialDesign:PackIcon>
-                    </Button>
+                        <TextBlock Text="Sinopsis" Style="{StaticResource TituloSeccion}" Margin="0,30,0,10"/>
+                        <TextBlock Text="{Binding SelectedMovie.Overview}" Foreground="#DDD" FontSize="16"
+                                   TextWrapping="Wrap" LineHeight="24"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- REPARTO -->
+                <StackPanel Margin="0,40,0,0" Visibility="{Binding HayReparto, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Reparto" Style="{StaticResource TituloSeccion}"/>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Ficha.Reparto}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Width="120" Margin="0,0,16,10">
+                                        <Grid Width="110" Height="110" HorizontalAlignment="Left">
+                                            <!-- Sin foto: círculo con la inicial -->
+                                            <Ellipse Fill="#262626"/>
+                                            <TextBlock Text="{Binding Inicial}" Foreground="#777" FontSize="36" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Ellipse>
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding FotoUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill"/>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                        </Grid>
+                                        <TextBlock Text="{Binding Nombre}" Foreground="White" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        <TextBlock Text="{Binding Personaje}" Foreground="#999" FontSize="12"
+                                                   TextWrapping="Wrap" MaxHeight="34"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </StackPanel>
 
                 <!-- Mi reseña (modo Letterboxd). Es la misma ReviewText que
                      escribe la web, así que se ve en ambos lados. -->
-                <StackPanel Margin="0,0,0,30" MaxWidth="700" HorizontalAlignment="Left">
-                    <TextBlock Text="Mi reseña" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+                <StackPanel Margin="0,30,0,0" MaxWidth="800" HorizontalAlignment="Left">
+                    <TextBlock Text="Mi reseña" Style="{StaticResource TituloSeccion}"/>
                     <TextBox Text="{Binding ReviewText, UpdateSourceTrigger=PropertyChanged}"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200" Width="800"
                              VerticalScrollBarVisibility="Auto"
                              Foreground="White" Background="#1A1A1A" BorderBrush="#333" Padding="8"
                              materialDesign:HintAssist.Hint="¿Qué te pareció?"/>
@@ -147,12 +238,9 @@
                     </StackPanel>
                 </StackPanel>
 
-                <TextBlock Text="Sinopsis" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
-                <TextBlock Text="{Binding SelectedMovie.Overview}" Foreground="#DDD" FontSize="16" TextWrapping="Wrap" MaxWidth="700"/>
-
                 <!-- Escenas marcadas en el banco (contrato con CineReel) -->
                 <StackPanel Visibility="{Binding HasScenes, Converter={StaticResource BoolToVis}}"
-                            Margin="0,30,0,0" MaxWidth="700" HorizontalAlignment="Left">
+                            Margin="0,30,0,0" MaxWidth="800" HorizontalAlignment="Left">
                     <TextBlock Text="Escenas" Foreground="Gray" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
 
                     <ItemsControl ItemsSource="{Binding Scenes}">
@@ -215,9 +303,38 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+
+                <!-- SI TE GUSTA, MIRA TAMBIÉN (recomendaciones de TMDB) -->
+                <StackPanel Margin="0,40,0,0" Visibility="{Binding HayRecomendaciones, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Si te gusta, mira también" Style="{StaticResource TituloSeccion}"/>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Ficha.Recomendaciones}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource MovieCard}"
+                                            Command="{Binding DataContext.AbrirRecomendacionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Width="150" Margin="0,14,18,14"
+                                            ToolTip="{Binding Title}">
+                                        <StackPanel>
+                                            <Border CornerRadius="4" ClipToBounds="True" Height="225" Background="#1A1A1A">
+                                                <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Title}" Foreground="#DDD" Margin="0,6,0,0"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
             </StackPanel>
-            </ScrollViewer>
-        </Grid>
+        </ScrollViewer>
     </Grid>
 
 </UserControl>

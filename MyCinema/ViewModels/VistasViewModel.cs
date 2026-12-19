@@ -18,7 +18,6 @@ namespace MyCinema.ViewModels
 
         public ObservableCollection<Movie> WatchedMovies { get; } = new ObservableCollection<Movie>();
 
-        public RelayCommand GoBackCommand { get; }
         public RelayCommand SelectMovieCommand { get; }
 
         public VistasViewModel(IDatabaseService databaseService, INavigationService navigation, MainViewModel mainViewModel,
@@ -29,7 +28,6 @@ namespace MyCinema.ViewModels
             _mainViewModel = mainViewModel;
             _dialog = dialog;
 
-            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
             SelectMovieCommand = new RelayCommand(o => OnMovieSelected(o as Movie));
 
             LoadAsync().SinEsperar("cargar tus vistas", _dialog);

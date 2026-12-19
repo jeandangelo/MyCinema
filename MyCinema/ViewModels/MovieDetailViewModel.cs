@@ -13,18 +13,47 @@ namespace MyCinema.ViewModels
         private readonly INavigationService _navigation;
         private readonly MainViewModel _mainViewModel;
         private readonly IDatabaseService _databaseService;
-        private readonly IFileDialogService _fileDialogService;
         private readonly IDialogService _dialogService;
         private readonly ISceneBankService _sceneBank;
+        private readonly IMovieService _movieService;
+        private readonly IEnlacesExternos _enlaces;
 
         public Movie SelectedMovie => _mainViewModel.SelectedMovie;
 
+        // "Reproducir" solo aparece con archivo vinculado: sin archivo no hay
+        // nada que reproducir, y un botón que solo sirve para mostrar un error
+        // confunde. El vínculo se hace en la vista Agregar.
         private bool _isFileLinked;
         public bool IsFileLinked
         {
             get => _isFileLinked;
             set => SetProperty(ref _isFileLinked, value);
         }
+
+        // ── Ficha completa de TMDB (fondo, reparto, tráiler, recomendaciones) ──
+        // Llega después de abrir la pantalla (es una llamada a internet): hasta
+        // entonces se ve lo que ya traía la película y el fondo usa el póster.
+        private FichaPelicula _ficha;
+        public FichaPelicula Ficha
+        {
+            get => _ficha;
+            private set
+            {
+                if (!SetProperty(ref _ficha, value)) return;
+                OnPropertyChanged(nameof(FondoUrl));
+                OnPropertyChanged(nameof(HayTrailer));
+                OnPropertyChanged(nameof(HayReparto));
+                OnPropertyChanged(nameof(HayRecomendaciones));
+            }
+        }
+
+        // Fondo: la imagen horizontal (backdrop) de la película. Si todavía no
+        // llegó la ficha, la que ya traía la tarjeta; si no hay, el póster.
+        public string FondoUrl => Ficha?.BackdropUrl ?? SelectedMovie?.BackdropUrl;
+
+        public bool HayTrailer => !string.IsNullOrEmpty(Ficha?.TrailerUrl);
+        public bool HayReparto => Ficha?.Reparto.Count > 0;
+        public bool HayRecomendaciones => Ficha?.Recomendaciones.Count > 0;
 
         private bool _isInWatchlist;
         public bool IsInWatchlist { get => _isInWatchlist; set => SetProperty(ref _isInWatchlist, value); }
@@ -71,8 +100,9 @@ namespace MyCinema.ViewModels
         // Comandos
         public RelayCommand PlayMovieCommand { get; }
         public RelayCommand GoBackCommand { get; }
-        public RelayCommand LinkFileCommand { get; }
-        public RelayCommand UnlinkFileCommand { get; }
+        public RelayCommand VerTrailerCommand { get; }
+        public RelayCommand AbrirRecomendacionCommand { get; }
+        public RelayCommand IrAAgregarCommand { get; }
         public RelayCommand AddToWatchlistCommand { get; }
         public RelayCommand PlaySceneCommand { get; }
         public RelayCommand EditSceneCommand { get; }
@@ -84,16 +114,18 @@ namespace MyCinema.ViewModels
             INavigationService navigation,
             MainViewModel mainViewModel,
             IDatabaseService databaseService,
-            IFileDialogService fileDialogService,
             IDialogService dialogService,
-            ISceneBankService sceneBank)
+            ISceneBankService sceneBank,
+            IMovieService movieService,
+            IEnlacesExternos enlaces)
         {
             _navigation = navigation;
             _mainViewModel = mainViewModel;
             _databaseService = databaseService;
-            _fileDialogService = fileDialogService;
             _dialogService = dialogService;
             _sceneBank = sceneBank;
+            _movieService = movieService;
+            _enlaces = enlaces;
 
             // Atrás vuelve a la vista ANTERIOR, no al Home.
             //
@@ -105,14 +137,24 @@ namespace MyCinema.ViewModels
 
             PlayMovieCommand = new RelayCommand(async o => await PlayMovieAsync());
 
-            LinkFileCommand = new RelayCommand(async o => await OpenFileSelector());
+            // El tráiler se abre en el navegador (YouTube). Cómo se abre una
+            // URL es cosa de Windows: lo resuelve IEnlacesExternos, no el VM.
+            VerTrailerCommand = new RelayCommand(o => _enlaces.Abrir(Ficha?.TrailerUrl),
+                                                 o => HayTrailer);
 
-            UnlinkFileCommand = new RelayCommand(async o =>
+            // "Si te gusta, mira también": abre la ficha de esa película.
+            AbrirRecomendacionCommand = new RelayCommand(o =>
             {
-                SelectedMovie.VideoUrl = string.Empty;
-                IsFileLinked = false;
-                await _databaseService.UpdateMovieLinkAsync(SelectedMovie.Id, string.Empty);
+                if (o is not Movie m) return;
+                _mainViewModel.SelectedMovie = m;
+                _navigation.NavigateTo<MovieDetailViewModel>();
             });
+
+            // Sin archivo: el camino es la vista Agregar (no un explorador de
+            // archivos desde la ficha, como antes).
+            IrAAgregarCommand = new RelayCommand(o => _mainViewModel.NavigateAgregarCommand.Execute(null));
+
+            LoadFichaAsync().SinEsperar("cargar el reparto y las recomendaciones");
 
             LoadSavedLinkAsync().SinEsperar("leer el archivo vinculado", _dialogService);
             LoadRatingAsync().SinEsperar("leer tu nota");
@@ -145,7 +187,8 @@ namespace MyCinema.ViewModels
             await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
             if (!IsFileLinked || string.IsNullOrEmpty(SelectedMovie.VideoUrl))
             {
-                _dialogService.ShowMessage("Debes vincular un archivo de video primero.");
+                _dialogService.ShowMessage("Esta película no tiene un archivo vinculado.\n" +
+                                           "Vincúlalo desde Agregar.");
                 return;
             }
 
@@ -156,7 +199,7 @@ namespace MyCinema.ViewModels
                 _dialogService.ShowMessage(
                     "No se pudo acceder al archivo de video.\n" +
                     "Verifica que la unidad X: (rclone/Drive) esté montada e inténtalo de nuevo,\n" +
-                    "o revincula el archivo si lo moviste.");
+                    "o vuelve a vincularlo en Agregar si lo moviste.");
                 return;
             }
 
@@ -293,18 +336,12 @@ namespace MyCinema.ViewModels
             OnPropertyChanged(nameof(UserRatingDisplay));
         }
 
-        private async Task OpenFileSelector()
+        // Sin TMDB (sin internet) la ficha queda como antes: título, póster,
+        // sinopsis y botones. Por eso sin aviso: no es un error que bloquee.
+        private async Task LoadFichaAsync()
         {
-            string localFilePath = _fileDialogService.OpenVideoFileDialog();
-
-            if (string.IsNullOrEmpty(localFilePath))
-                return;
-
-            SelectedMovie.VideoUrl = localFilePath;
-            IsFileLinked = true;
-
-            await _databaseService.UpdateMovieLinkAsync(SelectedMovie.Id, localFilePath);
-            await _databaseService.SaveMovieMetadataAsync(SelectedMovie);
+            if (SelectedMovie == null || SelectedMovie.Id == 0) return;
+            Ficha = await _movieService.GetFichaAsync(SelectedMovie.Id);
         }
 
         private async Task LoadWatchlistStateAsync()

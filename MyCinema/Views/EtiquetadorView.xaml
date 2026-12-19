@@ -20,14 +20,8 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Button Command="{Binding GoBackCommand}"
-                    Style="{StaticResource MaterialDesignFloatingActionButton}"
-                    Background="#333" BorderThickness="0" Width="50" Height="50"
-                    HorizontalAlignment="Left">
-                <materialDesign:PackIcon Kind="ArrowLeft" Width="26" Height="26" Foreground="White"/>
-            </Button>
             <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Text="ETIQUETADOR" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="ETIQUETAR ESCENAS" Foreground="White" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"/>
                 <TextBlock Text="{Binding Resumen}" Foreground="Gray" FontSize="16" HorizontalAlignment="Center" Margin="0,5,0,0"/>
             </StackPanel>
         </Grid>

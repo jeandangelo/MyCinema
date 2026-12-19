@@ -1,0 +1,185 @@
+<UserControl x:Class="MyCinema.Views.AgregarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d" d:DesignHeight="800" d:DesignWidth="1400"
+             Background="#101010">
+
+    <!-- Vista "Agregar película" (mismo flujo que la pestaña Agregar de la web):
+         1) lista de videos de la carpeta, 2) "Vincular" abre el panel de la
+         derecha con la búsqueda en TMDB ya escrita, 3) se toca la película. -->
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <Style x:Key="BotonTexto" TargetType="Button" BasedOn="{StaticResource MaterialDesignOutlinedButton}">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#555"/>
+            <Setter Property="Padding" Value="16,4"/>
+            <Setter Property="Height" Value="34"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="30,10,30,30">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ═══ Columna izquierda: archivos de la carpeta ═══ -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0">
+                <TextBlock Text="Agregar película" Foreground="White" FontSize="28" FontWeight="Bold"/>
+                <TextBlock Foreground="Gray" FontSize="15" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="Estos son los videos de tu carpeta de películas. Elige uno, dinos qué película es y quedará en tu biblioteca, listo para reproducir aquí y en la web."/>
+            </StackPanel>
+
+            <DockPanel Grid.Row="1" Margin="0,20,0,10" LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Resumen}" Foreground="#E50914"
+                           FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Content="Volver a leer la carpeta"
+                        Command="{Binding RecargarCommand}" Style="{StaticResource BotonTexto}"/>
+                <CheckBox DockPanel.Dock="Right" Content="Mostrar también los ya vinculados"
+                          IsChecked="{Binding VerVinculados}" Foreground="#BBB"
+                          VerticalAlignment="Center" Margin="0,0,20,0"/>
+            </DockPanel>
+
+            <Grid Grid.Row="2">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <!-- Avisos: leyendo, carpeta vacía, recién vinculado, errores -->
+                        <Border Background="#1A1A1A" CornerRadius="6" Padding="14,10" Margin="0,0,0,10"
+                                Visibility="{Binding HayAviso, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ProgressBar Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                             IsIndeterminate="True" Width="18" Height="18" Margin="0,0,10,0"
+                                             Visibility="{Binding Cargando, Converter={StaticResource BoolToVis}}"/>
+                                <TextBlock Text="{Binding Aviso}" Foreground="#DDD" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Archivos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#1A1A1A" CornerRadius="6" Padding="16,12" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                <TextBlock Text="{Binding Nombre}" Foreground="White" FontSize="16"
+                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                    <TextBlock Text="{Binding VinculadoTexto}" Foreground="#00E054"
+                                                               FontWeight="Bold" Margin="0,0,10,0"
+                                                               Visibility="{Binding EstaVinculado, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBlock Text="{Binding Detalle}" Foreground="#888"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </StackPanel>
+
+                                            <!-- Un solo botón por fila, según el estado -->
+                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                <Button Content="Vincular"
+                                                        Command="{Binding DataContext.AbrirPanelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Background="#E50914" BorderThickness="0" Foreground="White"
+                                                        Padding="20,4" Height="34">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource MaterialDesignRaisedButton}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EstaVinculado}" Value="True">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <Button Content="Desvincular"
+                                                        Command="{Binding DataContext.DesvincularCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource BotonTexto}"
+                                                        Visibility="{Binding EstaVinculado, Converter={StaticResource BoolToVis}}"/>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- ═══ Panel derecho: "¿Qué película es?" (solo con un archivo elegido) ═══ -->
+        <Border Grid.Column="1" Width="520" Margin="24,0,0,0" Background="#181818" CornerRadius="8"
+                Padding="20" Visibility="{Binding PanelAbierto, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0">
+                    <Button DockPanel.Dock="Right" Content="Cerrar" Command="{Binding CerrarPanelCommand}"
+                            Style="{StaticResource BotonTexto}"/>
+                    <TextBlock Text="¿Qué película es?" Foreground="White" FontSize="22" FontWeight="Bold"
+                               VerticalAlignment="Center"/>
+                </DockPanel>
+
+                <TextBlock Grid.Row="1" Foreground="#888" Margin="0,8,0,14" TextWrapping="Wrap"
+                           Text="{Binding ArchivoElegido.Archivo.RelativePath, StringFormat='Archivo: {0}'}"/>
+
+                <Border Grid.Row="2" Background="#262626" CornerRadius="4" Height="40">
+                    <TextBox Text="{Binding TextoBusqueda, UpdateSourceTrigger=PropertyChanged}"
+                             Foreground="White" BorderThickness="0" Background="Transparent"
+                             VerticalContentAlignment="Center" Padding="10,0"
+                             materialDesign:HintAssist.Hint="Título de la película"/>
+                </Border>
+
+                <TextBlock Grid.Row="3" Text="{Binding EstadoBusqueda}" Foreground="#BBB"
+                           Margin="0,10,0,10" TextWrapping="Wrap"/>
+
+                <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Resultados}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource MovieCard}"
+                                        Command="{Binding DataContext.ElegirPeliculaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Width="140" Margin="0,0,14,16"
+                                        ToolTip="Vincular con esta película">
+                                    <StackPanel>
+                                        <Border CornerRadius="4" ClipToBounds="True" Height="210" Background="#262626">
+                                            <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" Foreground="White" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" MaxHeight="40" Margin="0,6,0,0"/>
+                                        <TextBlock Text="{Binding Year}" Foreground="#888"/>
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -56,7 +56,6 @@ namespace MyCinema.ViewModels
         private string _resumen = "";
         public string Resumen { get => _resumen; set => SetProperty(ref _resumen, value); }
 
-        public RelayCommand GoBackCommand { get; }
         public RelayCommand PlaySceneCommand { get; }
         public RelayCommand EditSceneCommand { get; }
         public RelayCommand DeleteSceneCommand { get; }
@@ -74,7 +73,6 @@ namespace MyCinema.ViewModels
             _navigation = navigation;
             _mainViewModel = mainViewModel;
 
-            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
             PlaySceneCommand = new RelayCommand(async o => await PlaySceneAsync(o as SceneListItem));
             EditSceneCommand = new RelayCommand(async o => await EditSceneAsync(o as SceneListItem));
             DeleteSceneCommand = new RelayCommand(async o => await DeleteSceneAsync(o as SceneListItem));

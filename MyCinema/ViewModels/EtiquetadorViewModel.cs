@@ -86,7 +86,6 @@ namespace MyCinema.ViewModels
         public bool HayFiltros { get => _hayFiltros; set => SetProperty(ref _hayFiltros, value); }
 
         public RelayCommand LimpiarFiltrosCommand { get; }
-        public RelayCommand GoBackCommand { get; }
         public RelayCommand GuardarCommand { get; }
         public RelayCommand PreviewCommand { get; }
 
@@ -105,7 +104,6 @@ namespace MyCinema.ViewModels
             _navigation = navigation;
             _mainViewModel = mainViewModel;
 
-            GoBackCommand = new RelayCommand(o => _mainViewModel.NavigateHomeCommand.Execute(null));
             GuardarCommand = new RelayCommand(async o => await GuardarAsync(o as EscenaSinEtiquetarItem));
             PreviewCommand = new RelayCommand(async o => await PreviewAsync(o as EscenaSinEtiquetarItem));
             LimpiarFiltrosCommand = new RelayCommand(_ => LimpiarFiltros());

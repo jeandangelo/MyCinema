@@ -76,6 +76,25 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   opcional: interfaz preparada, sin la llamada. Detalle en
   `C:\Proyectos\CineReel\REQUERIMIENTOS_v2.md`.
 
+## Navegación, Agregar y ficha (dic-2026)
+- **Menú con texto** en `MainWindow.xaml` (reemplaza los íconos sueltos):
+  secciones de uso diario siempre visibles — Inicio · Mi biblioteca · Vistas ·
+  Agregar — y las herramientas de CineReel agrupadas en el desplegable
+  **"Escenas ▾"** (Banco de escenas · Etiquetar escenas). Lo nuevo del lado de
+  reels (p. ej. C6 "Crear reel") va DENTRO de Escenas, no como pestaña nueva.
+  La sección activa se deriva de `Navigation.CurrentView`
+  (`MainViewModel.SeccionX`), no se guarda aparte.
+- **Agregar** (`AgregarViewModel`/`AgregarView`) es la ÚNICA forma de vincular
+  un archivo (mismo flujo que la pestaña Agregar de MyCinemaServer): lista los
+  videos de `movies_root` (`LocalLibraryService.EscanearAsync`, carpeta por
+  carpeta con reintento y timeout), sugiere título/año del nombre
+  (`Core/NombreArchivo`, espejo de `ArchivosLocales.Sugerencia` del server) y
+  vincula con la película elegida en TMDB. La ficha ya no tiene botón de carpeta.
+- **Ficha**: fondo = backdrop de TMDB; reparto, tráiler (YouTube, vía
+  `IEnlacesExternos`) y "Si te gusta, mira también" salen de UNA llamada
+  (`IMovieService.GetFichaAsync`, con caché en memoria). "Reproducir" solo se
+  muestra con archivo vinculado.
+
 ## Deudas conocidas
 - ✅ **API key de TMDB fuera del código** (commit `e138504`): vive en
   `appsettings.local.json` (ignorado por git), la lee `Core/AppConfig` y

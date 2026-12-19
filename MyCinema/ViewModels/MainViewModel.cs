@@ -1,5 +1,7 @@
 ﻿using MyCinema.Core;
 using MyCinema.Models;
+using System;
+using System.ComponentModel;
 
 namespace MyCinema.ViewModels
 {
@@ -73,6 +75,27 @@ namespace MyCinema.ViewModels
             set => SetProperty(ref _navigation, value);
         }
 
+        // ── Menú: qué sección está activa ────────────────────────────────────
+        // El menú subraya la sección en la que estás. Se DERIVA de la vista
+        // actual (no se guarda aparte), así no puede quedar desincronizado:
+        // da igual si llegaste por el menú, por "atrás" o desde una ficha.
+        // Pantallas que no son secciones (ficha, reproductor) no marcan nada.
+        public bool SeccionInicio => Navigation?.CurrentView is HomeViewModel;
+        public bool SeccionBiblioteca => Navigation?.CurrentView is LibraryViewModel;
+        public bool SeccionVistas => Navigation?.CurrentView is VistasViewModel;
+        public bool SeccionAgregar => Navigation?.CurrentView is AgregarViewModel;
+        public bool SeccionEscenas => Navigation?.CurrentView is SceneBankViewModel or EtiquetadorViewModel;
+
+        private void AlCambiarVista(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(INavigationService.CurrentView)) return;
+            OnPropertyChanged(nameof(SeccionInicio));
+            OnPropertyChanged(nameof(SeccionBiblioteca));
+            OnPropertyChanged(nameof(SeccionVistas));
+            OnPropertyChanged(nameof(SeccionAgregar));
+            OnPropertyChanged(nameof(SeccionEscenas));
+        }
+
         private bool _isHeaderVisible = true;
         public bool IsHeaderVisible
         {
@@ -86,12 +109,16 @@ namespace MyCinema.ViewModels
         public RelayCommand NavigateVistasCommand { get; }
         public RelayCommand NavigateSceneBankCommand { get; }
         public RelayCommand NavigateEtiquetadorCommand { get; }
+        public RelayCommand NavigateAgregarCommand { get; }
 
         public MainViewModel(INavigationService nav, ISessionService session, ISesionRecordada sesionRecordada)
         {
             Navigation = nav;
             _session = session;
             _sesionRecordada = sesionRecordada;
+
+            if (nav is INotifyPropertyChanged observable)
+                observable.PropertyChanged += AlCambiarVista;
 
             NavigateHomeCommand = new RelayCommand(o =>
             {
@@ -137,6 +164,12 @@ namespace MyCinema.ViewModels
                 IsHeaderVisible = true;
                 SearchText = string.Empty;
                 Navigation.NavigateTo<EtiquetadorViewModel>();
+            });
+
+            NavigateAgregarCommand = new RelayCommand(o => {
+                IsHeaderVisible = true;
+                SearchText = string.Empty;
+                Navigation.NavigateTo<AgregarViewModel>();
             });
 
             // NOTA: navegación inicial en App.xaml.cs -> OnStartup
