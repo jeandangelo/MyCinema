@@ -1,4 +1,11 @@
-# CLAUDE.md — MyCinema
+# CLAUDE.md — Almacine
+
+> **Nombre (dic-2026):** el proyecto se llamaba **MyCinema**; ahora es **Almacine**
+> (almacén + cine). Conservan el nombre viejo A PROPÓSITO, porque cambiarlos
+> dejaría datos huérfanos: `MyCinema_Final_v2.db`, `%LOCALAPPDATA%\MyCinema\`,
+> `%LOCALAPPDATA%\MyCinemaServer\`, la entropía de `SesionRecordada`, la sección
+> `MyCinema` de `appsettings.json` y la tarea programada `MyCinemaServer`.
+> No "limpiarlos" sin una migración.
 
 ## Qué es este proyecto
 App de escritorio WPF (.NET 8, MVVM) tipo Netflix personal: reproductor de video
@@ -7,7 +14,7 @@ perfiles con login (PBKDF2), watchlist, "continuar viendo" y modo Letterboxd
 (rating + reseña). Las películas viven en `X:\Peliculas` (Drive clonado con rclone).
 
 Proyecto hermano: **CineReel** (`C:\Proyectos\CineReel`, Python) genera reels de
-Instagram a partir de escenas que MyCinema marca. El contrato de datos vive en
+Instagram a partir de escenas que Almacine marca. El contrato de datos vive en
 `C:\Proyectos\CineReel\SCHEMA.md` — **leerlo antes de tocar cualquier cosa de
 escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
 
@@ -85,7 +92,7 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   La sección activa se deriva de `Navigation.CurrentView`
   (`MainViewModel.SeccionX`), no se guarda aparte.
 - **Agregar** (`AgregarViewModel`/`AgregarView`) es la ÚNICA forma de vincular
-  un archivo (mismo flujo que la pestaña Agregar de MyCinemaServer): lista los
+  un archivo (mismo flujo que la pestaña Agregar de AlmacineServer): lista los
   videos de `movies_root` (`LocalLibraryService.EscanearAsync`, carpeta por
   carpeta con reintento y timeout), sugiere título/año del nombre
   (`Core/NombreArchivo`, espejo de `ArchivosLocales.Sugerencia` del server) y
@@ -116,7 +123,7 @@ escenas/export**. Cambios de esquema suben `schema_version` en ambos repos.
   Es opcional; si falta se usa el default histórico y el escaneo degrada solo.
 - ✅ **`IDatabaseService.cs` duplicado eliminado** (`c932511`): la copia de la
   raíz estaba fuera del csproj (nunca se compiló) y tenía la firma vieja de
-  Google Drive. La única autoridad es `MyCinema/Services/`.
+  Google Drive. La única autoridad es `Almacine/Services/`.
 - ✅ **Rama renombrada `master` → `main`** (11-ago-2026), remoto incluido:
   se subió `main`, se cambió la rama por defecto en GitHub y se borró
   `master` tras verificar que era ancestro de `main` (nada que perder).

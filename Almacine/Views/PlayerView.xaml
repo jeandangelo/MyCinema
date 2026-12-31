@@ -1,0 +1,122 @@
+﻿<UserControl x:Class="Almacine.Views.PlayerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+             Background="Black"
+             Focusable="True"
+             PreviewKeyDown="UserControl_PreviewKeyDown">
+
+    <Grid x:Name="RootGrid">
+
+        <vlc:VideoView x:Name="VlcVideoView" />
+
+        <!-- Popup necesario por "airspace": VlcVideoView es un HwndHost nativo y
+             WPF no puede dibujar/recibir clics encima de él directamente.
+             El reposicionamiento al mover/resize la ventana se maneja en
+             PlayerView.xaml.cs (RepositionPopup). -->
+        <Popup x:Name="ControlsPopup"
+               IsOpen="True"
+               PlacementTarget="{Binding ElementName=RootGrid}"
+               Placement="Relative"
+               HorizontalOffset="0"
+               VerticalOffset="0"
+               Width="{Binding ActualWidth, ElementName=RootGrid}"
+               Height="{Binding ActualHeight, ElementName=RootGrid}"
+               AllowsTransparency="True"
+               StaysOpen="True"
+               Focusable="False">
+
+            <Grid Background="#01000000"
+                  Width="{Binding ActualWidth, ElementName=RootGrid}"
+                  Height="{Binding ActualHeight, ElementName=RootGrid}"
+                  MouseMove="UserControl_MouseMove"
+                  MouseLeftButtonUp="BtnPlayPause_Click"
+                  MouseLeftButtonDown="UserControl_MouseLeftButtonDown">
+
+                <Grid x:Name="ControlsOverlay" VerticalAlignment="Bottom">
+                    <Grid.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0"/>
+                            <GradientStop Color="#CC000000" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Grid.Background>
+
+                    <StackPanel Margin="20,40,20,20">
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock x:Name="LblCurrentTime" Text="00:00" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+
+                            <Slider Grid.Column="1" x:Name="TimeSlider" 
+                                    Minimum="0" Maximum="1" Value="0"
+                                    IsMoveToPointEnabled="True"
+                                    PreviewMouseLeftButtonDown="TimeSlider_DragStarted"
+                                    PreviewMouseLeftButtonUp="TimeSlider_DragCompleted"
+                                    VerticalAlignment="Center"/>
+
+                            <TextBlock x:Name="LblTotalTime" Grid.Column="2" Text="00:00" Foreground="White" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </Grid>
+
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                <materialDesign:PackIcon Kind="VolumeHigh" Foreground="White" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <Slider x:Name="VolumeSlider" Width="100" Minimum="0" Maximum="100" Value="80"
+                                        ValueChanged="VolumeSlider_ValueChanged" VerticalAlignment="Center"/>
+                                <Button Click="BtnSubtitulos_Click"
+                                        Style="{StaticResource MaterialDesignIconButton}"
+                                        Margin="15,0,0,0" VerticalAlignment="Center"
+                                        ToolTip="Subtítulos — [S] cambia de pista">
+                                    <materialDesign:PackIcon Kind="ClosedCaption" Foreground="White" Width="28" Height="28"/>
+                                </Button>
+                            </StackPanel>
+
+                            <Button x:Name="BtnPlayPause" Click="BtnPlayPause_Click"
+                                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                                    Background="White" Foreground="Black" Width="50" Height="50"
+                                    HorizontalAlignment="Center">
+                                <materialDesign:PackIcon x:Name="IconPlayPause" Kind="Pause" Width="30" Height="30"/>
+                            </Button>
+
+                            <Button Click="BtnClose_Click"
+                                    Style="{StaticResource MaterialDesignFloatingActionButton}"
+                                    Background="#DD3333" Foreground="White" Width="45" Height="45"
+                                    HorizontalAlignment="Right" ToolTip="Cerrar y Guardar">
+                                <materialDesign:PackIcon Kind="Close" Width="25" Height="25"/>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Toast del marcador de escenas: feedback de [I]/[O] -->
+                <Border x:Name="SceneToast"
+                        Visibility="Collapsed"
+                        Background="#DD101010"
+                        BorderBrush="#E50914" BorderThickness="0,0,0,2"
+                        CornerRadius="4" Padding="16,8"
+                        HorizontalAlignment="Center" VerticalAlignment="Top"
+                        Margin="0,30,0,0">
+                    <TextBlock x:Name="SceneToastText" Foreground="White"
+                               FontSize="16" FontWeight="Bold"/>
+                </Border>
+
+                <!-- Overlay de "cargando" mientras VLC hace buffering tras un seek -->
+                <Grid x:Name="LoadingOverlay"
+                      Background="#88000000"
+                      Visibility="Collapsed"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Width="80" Height="80">
+                    <ProgressBar IsIndeterminate="True"
+                                 Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                 Width="50" Height="50"
+                                 Foreground="White"/>
+                </Grid>
+            </Grid>
+        </Popup>
+    </Grid>
+</UserControl>
