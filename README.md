@@ -1,4 +1,4 @@
-# MyCinema
+# Almacine
 
 Mi "Netflix personal" de escritorio: reproductor y biblioteca para las
 películas que tengo, con catálogo de TMDB, perfiles, diario de lo que he
@@ -45,12 +45,12 @@ mejores escenas *mientras* veo la película, sin pausar ni anotar a mano.
 ## Ecosistema
 
 ```
-MyCinema (curador)  ── SQLite ──▶  MyCinemaServer (streaming al celular/TV)
+Almacine (curador)  ── SQLite ──▶  AlmacineServer (streaming al celular/TV)
         │
         └── banco de escenas JSON ──▶  CineReel (genera reels de Instagram)
 ```
 
-- [MyCinemaServer](https://github.com/jeandangelo/MyCinemaServer): lleva la
+- [AlmacineServer](https://github.com/jeandangelo/MyCinemaServer): lleva la
   misma biblioteca al navegador del celular o la TV.
 - [CineReel](https://github.com/jeandangelo/CineReel): arma reels a partir de
   las escenas marcadas aquí.
@@ -69,7 +69,7 @@ contratos versionados), sin compartir código.
 - **ffmpeg** para las miniaturas de las escenas.
 
 ```
-MyCinema/
+Almacine/
   Core/        configuración, navegación, utilidades base de MVVM
   Models/      entidades (películas, perfiles, escenas)
   Services/    base de datos, TMDB, biblioteca local, banco de escenas (por interfaz)
@@ -92,7 +92,7 @@ MyCinema/
 
 Requisitos: Windows, .NET 8 SDK y una API key de TMDB (gratuita).
 
-1. Copia `MyCinema/appsettings.example.json` a `MyCinema/appsettings.local.json`
+1. Copia `Almacine/appsettings.example.json` a `Almacine/appsettings.local.json`
    y pon tu key de TMDB (y, si quieres, la carpeta de tus películas en
    `movies_root`). Ese archivo está en `.gitignore`.
-2. `dotnet run --project MyCinema`
+2. `dotnet run --project Almacine`
